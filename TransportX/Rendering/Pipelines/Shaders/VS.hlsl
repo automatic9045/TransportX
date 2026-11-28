@@ -36,8 +36,16 @@ VS_OUT main(VS_IN input)
 
     output.WorldPosition = worldPosition.xyz;
 
-    output.Normal = normalize(mul(input.Normal.xyz, (float3x3) input.World));
-    output.Tangent = normalize(mul(input.Tangent.xyz, (float3x3) input.World));
+    float3x3 world3x3 = (float3x3) input.World;
+    float3x3 normalMatrix = float3x3(
+        cross(world3x3[1], world3x3[2]),
+        cross(world3x3[2], world3x3[0]),
+        cross(world3x3[0], world3x3[1]));
+    float determinant = dot(world3x3[0], normalMatrix[0]);
+    normalMatrix *= (determinant < 0.0) ? -1.0 : 1.0;
+
+    output.Normal = normalize(mul(input.Normal.xyz, normalMatrix));
+    output.Tangent = normalize(mul(input.Tangent.xyz, world3x3));
 
     output.Color = input.Color;
     output.UV = input.UV;
