@@ -2,6 +2,7 @@
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -13,7 +14,7 @@ namespace TransportX.Rendering.Backend
 {
     public class RenderQueue : IRenderQueue
     {
-        private readonly ConcurrentDictionary<IModel, PooledBuffer<InstanceData>> Instances = [];
+        private readonly ConcurrentDictionary<IInstancedDrawable, PooledBuffer<InstanceData>> Instances = [];
 
         public RenderQueue()
         {
@@ -21,38 +22,42 @@ namespace TransportX.Rendering.Backend
 
         public void Clear()
         {
-            foreach (PooledBuffer<InstanceData> perModel in Instances.Values)
+            foreach (PooledBuffer<InstanceData> perTarget in Instances.Values)
             {
-                perModel.Clear();
+                perTarget.Clear();
             }
         }
 
-        public void Submit(IModel model, in InstanceData instance)
+        public void Submit(IInstancedDrawable target, in Matrix4x4 world)
         {
-            if (!Instances.TryGetValue(model, out PooledBuffer<InstanceData>? perModel))
+            if (!Instances.TryGetValue(target, out PooledBuffer<InstanceData>? perTarget))
             {
                 PooledBuffer<InstanceData> newBuffer = [];
-                if (Instances.TryAdd(model, newBuffer))
+                if (Instances.TryAdd(target, newBuffer))
                 {
-                    perModel = newBuffer;
+                    perTarget = newBuffer;
                 }
                 else
                 {
                     newBuffer.Dispose();
-                    perModel = Instances[model];
+                    perTarget = Instances[target];
                 }
             }
 
-            perModel.Add(instance);
+            InstanceData instance = new()
+            {
+                World = Matrix4x4.Transpose(world),
+            };
+            perTarget.Add(instance);
         }
 
         public unsafe void Render(in DrawContext context)
         {
-            foreach ((IModel model, PooledBuffer<InstanceData> perModel) in Instances)
+            foreach ((IInstancedDrawable target, PooledBuffer<InstanceData> perTarget) in Instances)
             {
-                if (perModel.Count == 0) continue;
+                if (perTarget.Count == 0) continue;
 
-                ReadOnlySpan<InstanceData> fullSpan = perModel.Span;
+                ReadOnlySpan<InstanceData> fullSpan = perTarget.Span;
                 int maxInstanceCount = (int)context.InstanceBuffer.Description.ByteWidth / InstanceData.Size;
 
                 for (int offset = 0; offset < fullSpan.Length; offset += maxInstanceCount)
@@ -69,7 +74,7 @@ namespace TransportX.Rendering.Backend
                     {
                         InstanceCount = count,
                     };
-                    model.Draw(instancedContext);
+                    target.Draw(instancedContext);
                 }
             }
         }

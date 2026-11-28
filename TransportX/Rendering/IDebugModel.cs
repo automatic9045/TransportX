@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace TransportX.Rendering
 {
-    public interface IDebugModel : IModel
+    public interface IDebugModel : IModel, IInstancedDrawable
     {
         Vector4 Color { get; set; }
     }

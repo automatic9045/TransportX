@@ -25,13 +25,9 @@ namespace TransportX.Rendering
         {
         }
 
-        public void DrawModel(IModel model, Matrix4x4 world)
+        public void DrawModel(IModel model, in Matrix4x4 world)
         {
-            InstanceData instanceData = new()
-            {
-                World = Matrix4x4.Transpose(world),
-            };
-            RenderQueue.Submit(model, instanceData);
+            model.Submit(RenderQueue, world);
         }
     }
 }

@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace TransportX.Rendering
 {
-    public interface IMeshModel : IModel
+    public interface IMeshModel : IModel, IInstancedDrawable
     {
         IReadOnlyList<IMesh> Meshes { get; }
         IReadOnlyList<Material> Materials { get; }

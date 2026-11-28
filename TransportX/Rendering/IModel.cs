@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -13,6 +14,6 @@ namespace TransportX.Rendering
         BoundingBox BoundingBox { get; }
         public string? DebugName { get; set; }
 
-        void Draw(in DrawContext context);
+        void Submit(IInstanceCollector collector, in Matrix4x4 world);
     }
 }

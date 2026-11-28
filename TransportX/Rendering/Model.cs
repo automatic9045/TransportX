@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -92,6 +93,11 @@ namespace TransportX.Rendering
             {
                 Meshes[i].Dispose();
             }
+        }
+
+        public void Submit(IInstanceCollector collector, in Matrix4x4 world)
+        {
+            collector.Submit(this, world);
         }
 
         public void Draw(in DrawContext context)

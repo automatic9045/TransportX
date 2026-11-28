@@ -104,6 +104,11 @@ namespace TransportX.Rendering
             }
         }
 
+        public virtual void Submit(IInstanceCollector collector, in Matrix4x4 world)
+        {
+            collector.Submit(this, world);
+        }
+
         public virtual void Draw(in DrawContext context)
         {
             if (TargetDevice != context.DeviceContext.Device)

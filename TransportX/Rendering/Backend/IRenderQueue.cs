@@ -6,10 +6,9 @@ using System.Threading.Tasks;
 
 namespace TransportX.Rendering.Backend
 {
-    public interface IRenderQueue
+    public interface IRenderQueue : IInstanceCollector
     {
         void Clear();
-        void Submit(IModel model, in InstanceData instance);
         void Render(in DrawContext context);
     }
 }
