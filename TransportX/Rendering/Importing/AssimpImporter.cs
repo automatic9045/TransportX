@@ -157,13 +157,18 @@ namespace TransportX.Rendering.Importing
                             baseColor = assimpMaterial.HasColorDiffuse ? assimpMaterial.ColorDiffuse : Vector4.One;
 
                             metallic = 0;
-
                             roughness = 1;
-                            if (assimpMaterial.HasShininess)
+                            if (assimpMaterial.HasColorSpecular && assimpMaterial.HasShininess && 0 < assimpMaterial.Shininess)
                             {
-                                if (0 < assimpMaterial.Shininess)
+                                Vector4 specularLinear = assimpMaterial.ColorSpecular.ToLinear();
+                                float specularStrength = assimpMaterial.HasShininessStrength ? assimpMaterial.ShininessStrength : 1;
+                                float specularIntensity = float.Max(specularLinear.X, float.Max(specularLinear.Y, specularLinear.Z)) * specularStrength;
+
+                                if (0 < specularIntensity)
                                 {
-                                    roughness = float.Clamp(1 - (float.Sqrt(assimpMaterial.Shininess) * 0.1f), 0.05f, 1);
+                                    float rawRoughness = float.Clamp(float.Pow(2 / (assimpMaterial.Shininess + 2), 0.25f), 0.05f, 1);
+                                    float weight = float.Clamp(specularIntensity / 0.04f, 0, 1);
+                                    roughness = float.Lerp(1, rawRoughness, weight);
                                 }
                             }
 
