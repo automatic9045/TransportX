@@ -83,7 +83,7 @@ namespace TransportX.Spatial
             BoundingBox boundingBox = BoundingBox.Zero;
             for (int i = 0; i < sources.Count; i++)
             {
-                Matrix4x4 sourceMatrix = sources[i].ColliderToBase.ToMatrix4x4();
+                Matrix4x4 sourceMatrix = sources[i].Pose.ToMatrix4x4();
                 BoundingBox sourceBox = BoundingBox.Transform(sources[i].Resource.Model.BoundingBox, sourceMatrix);
 
                 boundingBox = i == 0 ? sourceBox : BoundingBox.CreateMerged(boundingBox, sourceBox);
