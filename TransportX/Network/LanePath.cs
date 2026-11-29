@@ -213,17 +213,24 @@ namespace TransportX.Network
                 }
 
                 DebugSpineMaterial = Material.Default();
-                DebugWingMaterial = Material.Default();
-
                 Mesh spineMesh = Mesh.Create(context.DeviceContext.Device, "Spine", spineVertices.ToArray(), spineIndices.ToArray(), DebugSpineMaterial, PrimitiveTopology.LineList);
-                Mesh wingMesh = Mesh.Create(context.DeviceContext.Device, "Wing", wingVertices.ToArray(), wingIndices.ToArray(), DebugWingMaterial, PrimitiveTopology.LineList);
+
+                Mesh? wingMesh = null;
+                if (0 < wingIndices.Count)
+                {
+                    DebugWingMaterial = Material.Default();
+                    wingMesh = Mesh.Create(context.DeviceContext.Device, "Wing", wingVertices.ToArray(), wingIndices.ToArray(), DebugWingMaterial, PrimitiveTopology.LineList);
+                }
 
                 DebugModel = new LanePathDebugModel(spineMesh, wingMesh);
             }
 
             Vector4 linearDebugColor = DebugColor.ToLinear();
             DebugSpineMaterial!.BaseColor = linearDebugColor;
-            DebugWingMaterial!.BaseColor = new Vector4(linearDebugColor.AsVector3(), DebugColor.W * 0.25f);
+            if (DebugWingMaterial is not null)
+            {
+                DebugWingMaterial.BaseColor = new Vector4(linearDebugColor.AsVector3(), DebugColor.W * 0.25f);
+            }
 
             Matrix4x4 world = (Owner.WorldPose.Pose * context.ChunkOffset.Pose).ToMatrix4x4();
             context.DrawModel(DebugModel, world);
