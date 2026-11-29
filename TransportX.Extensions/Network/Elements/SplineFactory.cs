@@ -211,39 +211,44 @@ namespace TransportX.Extensions.Network.Elements
             while (curveIndex < Curves.Spans.Count)
             {
                 Span curve = Curves.Spans[curveIndex];
-                Span gradient = gradientIndex < Gradients.Spans.Count ? Gradients.Spans[gradientIndex] : new Span(0, 0, s, float.MaxValue);
-                Span cant = cantIndex < Cants.Spans.Count ? Cants.Spans[cantIndex] : new Span(0, 0, s, float.MaxValue);
+                Span gradient = gradientIndex < Gradients.Spans.Count ? Gradients.Spans[gradientIndex] : new Span(Gradients.Value, 0, s, float.MaxValue);
+                Span cant = cantIndex < Cants.Spans.Count ? Cants.Spans[cantIndex] : new Span(Cants.Value, 0, s, float.MaxValue);
 
                 float nextS = float.Min(float.Min(curve.ToS, gradient.ToS), cant.ToS);
                 float length = nextS - s;
+                float epsilon = float.Max(1e-4f, float.Abs(nextS) * 5e-7f);
 
-                Span slicedCurve = curve.Slice(s, length);
-                Span slicedGradient = gradient.Slice(s, length);
-                Span slicedCant = cant.Slice(s, length);
-
-                SplineSegment segment = new()
+                if (epsilon < length)
                 {
-                    FromS = s,
-                    ToS = nextS,
-                    Length = length,
+                    Span slicedCurve = curve.Slice(s, length);
+                    Span slicedGradient = gradient.Slice(s, length);
+                    Span slicedCant = cant.Slice(s, length);
 
-                    Pose = Pose.Identity,
+                    SplineSegment segment = new()
+                    {
+                        FromS = s,
+                        ToS = nextS,
+                        Length = length,
 
-                    Curvature = slicedCurve.FromValue,
-                    Gradient = slicedGradient.FromValue,
-                    GradientDelta = slicedGradient.ValueDelta,
-                    Cant = slicedCant.FromValue,
-                    CantDelta = slicedCant.ValueDelta,
-                };
+                        Pose = Pose.Identity,
 
-                Pose localPose = segment.GetLocalPose(length);
-                yield return (segment, localPose);
+                        Curvature = slicedCurve.FromValue,
+                        Gradient = slicedGradient.FromValue,
+                        GradientDelta = slicedGradient.ValueDelta,
+                        Cant = slicedCant.FromValue,
+                        CantDelta = slicedCant.ValueDelta,
+                    };
 
-                s = nextS;
+                    Pose localPose = segment.GetLocalPose(length);
+                    yield return (segment, localPose);
 
-                if (curveIndex < Curves.Spans.Count && Curves.Spans[curveIndex].ToS == nextS) curveIndex++;
-                if (gradientIndex < Gradients.Spans.Count && Gradients.Spans[gradientIndex].ToS == nextS) gradientIndex++;
-                if (cantIndex < Cants.Spans.Count && Cants.Spans[cantIndex].ToS == nextS) cantIndex++;
+                    s = nextS;
+                }
+
+                float threshold = nextS + epsilon;
+                if (curveIndex < Curves.Spans.Count && Curves.Spans[curveIndex].ToS <= threshold) curveIndex++;
+                if (gradientIndex < Gradients.Spans.Count && Gradients.Spans[gradientIndex].ToS <= threshold) gradientIndex++;
+                if (cantIndex < Cants.Spans.Count && Cants.Spans[cantIndex].ToS <= threshold) cantIndex++;
             }
         }
 
