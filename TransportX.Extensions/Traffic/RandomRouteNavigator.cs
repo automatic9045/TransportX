@@ -12,6 +12,7 @@ namespace TransportX.Extensions.Traffic
 {
     public class RandomRouteNavigator : IRouteNavigator
     {
+        private readonly LaneTrafficType TrafficType;
         private readonly RingBuffer<LanePathView> PlannedRouteKey = new(16);
 
         private readonly List<LanePathView> CandidateBuffer = new(8);
@@ -20,8 +21,9 @@ namespace TransportX.Extensions.Traffic
         public IReadOnlyList<LanePathView> PlannedRoute => PlannedRouteKey;
         public float PlannedLength { get; private set; } = 0;
 
-        public RandomRouteNavigator()
+        public RandomRouteNavigator(LaneTrafficType trafficType)
         {
+            TrafficType = trafficType;
         }
 
         public void Reset()
@@ -54,7 +56,7 @@ namespace TransportX.Extensions.Traffic
                 for (int i = 0; i < sourcePaths.Count; i++)
                 {
                     ILanePath path = sourcePaths[i];
-                    if (path.Directions.HasFlag(FlowDirections.Out))
+                    if (path.Directions.HasFlag(FlowDirections.Out) && path.AllowedTraffic.Contains(TrafficType))
                     {
                         CandidateBuffer.Add(new LanePathView(path, false));
                     }
@@ -64,7 +66,7 @@ namespace TransportX.Extensions.Traffic
                 for (int i = 0; i < destPaths.Count; i++)
                 {
                     ILanePath path = destPaths[i];
-                    if (path.Directions.HasFlag(FlowDirections.In))
+                    if (path.Directions.HasFlag(FlowDirections.In) && path.AllowedTraffic.Contains(TrafficType))
                     {
                         CandidateBuffer.Add(new LanePathView(path, true));
                     }

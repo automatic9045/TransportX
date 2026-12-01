@@ -23,8 +23,6 @@ namespace TransportX.Scripting.Worlds.Components
         private readonly ScriptDictionary<string, ITrafficSpawnerTemplate> Spawners;
         private readonly ScriptDictionary<string, ITrafficAgentTemplate> Agents;
 
-        private readonly TrafficSpawnContext SpawnContext;
-
         public TrafficSpawnerComponent Source { get; }
         IComponent IComponentCommand.Source => Source;
 
@@ -36,13 +34,6 @@ namespace TransportX.Scripting.Worlds.Components
                 World.ErrorCollector, "エージェント発生ルール", key => ITrafficSpawnerTemplate.Default());
             Agents = new ScriptDictionary<string, ITrafficAgentTemplate>(
                 World.ErrorCollector, "エージェント", key => ITrafficAgentTemplate.Default());
-
-            SpawnContext = new TrafficSpawnContext()
-            {
-                PhysicsHost = World.PhysicsHost,
-                Bodies = World.Bodies,
-                Registry = world.Traffic,
-            };
 
             Source = new TrafficSpawnerComponent(World);
         }
@@ -85,12 +76,20 @@ namespace TransportX.Scripting.Worlds.Components
                 return;
             }
 
+            TrafficSpawnContext spawnContext = new()
+            {
+                PhysicsHost = World.PhysicsHost,
+                Bodies = World.Bodies,
+                Registry = World.Traffic,
+                TrafficType = trafficType,
+            };
+
             foreach (Data.Spawner spawnerData in data.Spawners)
             {
                 World.ErrorCollector.ReportRange(spawnerData.Errors);
 
                 ITrafficSpawnerTemplate spawnerTemplate = Spawners[spawnerData.Key.Value];
-                ITrafficSpawner spawner = spawnerTemplate.Build(trafficType, SpawnContext, spawnerData.FullElement!);
+                ITrafficSpawner spawner = spawnerTemplate.Build(spawnContext, spawnerData.FullElement!);
 
                 foreach (Data.Agent agentData in spawnerData.Agents)
                 {

@@ -22,11 +22,11 @@ namespace TransportX.Scripting.Worlds.Components
 
         public static RandomTrafficSpawnerTemplate Create(ScriptWorld world) => new(world);
 
-        public ITrafficSpawner Build(LaneTrafficType type, in TrafficSpawnContext context, XElement data)
+        public ITrafficSpawner Build(in TrafficSpawnContext context, XElement data)
         {
             float density = (float?)data.Attribute("Density") ?? 0;
             float assumedSpeed = (float?)data.Attribute("AssumedSpeed") ?? 60;
-            RandomTrafficSpawner spawner = new(type, context, density, assumedSpeed / 3.6f);
+            RandomTrafficSpawner spawner = new(context, density, assumedSpeed / 3.6f);
             return spawner;
         }
     }

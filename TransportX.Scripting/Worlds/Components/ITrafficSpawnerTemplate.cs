@@ -15,12 +15,12 @@ namespace TransportX.Scripting.Worlds.Components
     {
         public static ITrafficSpawnerTemplate Default() => new DefaultTemplate();
 
-        ITrafficSpawner Build(LaneTrafficType type, in TrafficSpawnContext context, XElement data);
+        ITrafficSpawner Build(in TrafficSpawnContext context, XElement data);
 
 
         private class DefaultTemplate : ITrafficSpawnerTemplate
         {
-            public ITrafficSpawner Build(LaneTrafficType type, in TrafficSpawnContext context, XElement data)
+            public ITrafficSpawner Build(in TrafficSpawnContext context, XElement data)
             {
                 return new Spawner();
             }

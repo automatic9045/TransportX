@@ -42,13 +42,13 @@ namespace TransportX.Domains.RoadTraffic.Traffic
         public override ITrafficSensor Sensor { get; }
         public override IDriver Driver { get; }
 
-        public Car(IPhysicsHost physicsHost, ITrafficRegistry registry,
+        public Car(IPhysicsHost physicsHost, ITrafficRegistry registry, LaneTrafficType trafficType,
             in ModelResourceSet model, in ModelResourceSet blinkerLightLModel, in ModelResourceSet blinkerLightRModel, in ModelResourceSet brakeLightModel,
             CarSpec spec, DriverPersonality personality) : base(physicsHost)
         {
             Spec = spec;
 
-            Navigator = new RandomRouteNavigator();
+            Navigator = new RandomRouteNavigator(trafficType);
             LaneTracker = new LaneTracker(Navigator, Width, Height, Length);
             PoseSolver = new TwoPointPoseSolver(FrontWheelOffset, RearWheelOffset);
 

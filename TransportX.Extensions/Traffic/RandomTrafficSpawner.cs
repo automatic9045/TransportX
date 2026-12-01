@@ -14,7 +14,6 @@ namespace TransportX.Extensions.Traffic
     {
         private readonly ConcurrentDictionary<IEntityFactory, List<ITrafficEntity>> Entities = [];
 
-        private readonly LaneTrafficType Type;
         private readonly TrafficSpawnContext Context;
 
         private readonly float Density;
@@ -27,9 +26,8 @@ namespace TransportX.Extensions.Traffic
 
         public IList<IEntityFactory> EntityFactories { get; } = [];
 
-        public RandomTrafficSpawner(LaneTrafficType type, in TrafficSpawnContext context, float density, float assumedSpeed)
+        public RandomTrafficSpawner(in TrafficSpawnContext context, float density, float assumedSpeed)
         {
-            Type = type;
             Context = context;
 
             Density = density;
@@ -41,7 +39,7 @@ namespace TransportX.Extensions.Traffic
             if (Density <= 1e-6f) return;
 
             ILanePath[] targetPaths = paths
-                .Where(path => path.AllowedTraffic.Contains(Type))
+                .Where(path => path.AllowedTraffic.Contains(Context.TrafficType))
                 .ToArray();
 
             foreach (ILanePath path in targetPaths)
@@ -75,11 +73,11 @@ namespace TransportX.Extensions.Traffic
 
             IEnumerable<LanePin> sourcePins = sourcePorts
                 .SelectMany(port => port.Pins)
-                .Where(pin => pin.Definition.AllowedTraffic.Contains(Type));
+                .Where(pin => pin.Definition.AllowedTraffic.Contains(Context.TrafficType));
 
             var rawSourcePaths = sourcePins.SelectMany(pin => Enumerable.Concat(
-                pin.SourcePaths.Where(path => path.Directions.HasFlag(FlowDirections.Out)).Select(path => (Path: path, Heading: EntityDirection.Forward)),
-                pin.DestPaths.Where(path => path.Directions.HasFlag(FlowDirections.In)).Select(path => (Path: path, Heading: EntityDirection.Backward))))
+                pin.SourcePaths.Where(path => path.AllowedTraffic.Contains(Context.TrafficType) && path.Directions.HasFlag(FlowDirections.Out)).Select(path => (Path: path, Heading: EntityDirection.Forward)),
+                pin.DestPaths.Where(path => path.AllowedTraffic.Contains(Context.TrafficType) && path.Directions.HasFlag(FlowDirections.In)).Select(path => (Path: path, Heading: EntityDirection.Backward))))
                 .ToArray();
 
             float[] cumulativeWeights = new float[rawSourcePaths.Length];
