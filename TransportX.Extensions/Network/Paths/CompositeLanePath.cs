@@ -20,10 +20,16 @@ namespace TransportX.Extensions.Network.Paths
         public override float Length => Curve.Length;
         public IReadOnlyList<WidthPoint> WidthPoints { get; }
 
-        public CompositeLanePath(string name, LanePin from, LanePin to, IEnumerable<IPoseCurve> curves, IEnumerable<WidthPoint> widthPoints) : base(name, from, to)
+        public CompositeLanePath(string name, LanePin from, LanePin to, LaneTrafficGroup allowedTraffic, IEnumerable<IPoseCurve> curves, IEnumerable<WidthPoint> widthPoints)
+            : base(name, from, to, allowedTraffic)
         {
             Curve = new CompositePoseCurve(curves);
             WidthPoints = [.. widthPoints];
+        }
+
+        public CompositeLanePath(string name, LanePin from, LanePin to, IEnumerable<IPoseCurve> curves, IEnumerable<WidthPoint> widthPoints)
+            : this(name, from, to, from.Definition.AllowedTraffic, curves, widthPoints)
+        {
         }
 
         protected override Pose GetLocalPoseCore(float s) => Curve.GetPose(s);

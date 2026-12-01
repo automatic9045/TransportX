@@ -39,7 +39,7 @@ namespace TransportX.Network
         }
 
 
-        public IEnumerable<LaneTrafficType> Types { get; }
+        public IReadOnlyList<LaneTrafficType> Types { get; }
 
         public LaneTrafficGroup(IEnumerable<LaneTrafficType> types)
         {

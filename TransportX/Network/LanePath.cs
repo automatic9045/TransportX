@@ -29,7 +29,7 @@ namespace TransportX.Network
         public string Name { get; }
 
         public NetworkElement Owner => From.Port.Owner;
-        public LaneTrafficGroup AllowedTraffic => From.Definition.AllowedTraffic;
+        public LaneTrafficGroup AllowedTraffic { get; }
         public FlowDirections Directions => From.Definition.Directions.GetOpposition();
 
         public LanePin From { get; }
@@ -53,16 +53,28 @@ namespace TransportX.Network
             }
         } = null;
 
-        protected LanePath(string name, LanePin from, LanePin to)
+        protected LanePath(string name, LanePin from, LanePin to, LaneTrafficGroup allowedTraffic)
         {
             if (from.Port.Owner != to.Port.Owner) throw new ArgumentException($"同一 {nameof(NetworkElement)} 内のピンを指定する必要があります。", nameof(to));
-            //if (from.Definition.AllowedTraffic != to.Definition.AllowedTraffic) throw new ArgumentException("始点ピンと終点ピンで許容される交通グループが異なります。", nameof(to));
             if (!from.Definition.Directions.IsOppositeOf(to.Definition.Directions)) throw new ArgumentException("始点ピンと終点ピンに指定された交通の方向が不整合です。", nameof(to));
+            for (int i = 0; i < allowedTraffic.Types.Count; i++)
+            {
+                if (!from.Definition.AllowedTraffic.Contains(allowedTraffic.Types[i]))
+                {
+                    throw new ArgumentException("始点ピンで許容されていない進路種別が含まれています。", nameof(allowedTraffic));
+                }
+            }
 
             Name = name;
             From = from;
             To = to;
+            AllowedTraffic = allowedTraffic;
+
             FromWidth = LaneWidth.Opposition(From.Definition.Width);
+        }
+
+        protected LanePath(string name, LanePin from, LanePin to) : this(name, from, to, from.Definition.AllowedTraffic)
+        {
         }
 
         public virtual void Dispose()

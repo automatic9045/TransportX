@@ -16,9 +16,13 @@ namespace TransportX.Extensions.Network.Paths
 
         public override float Length => Curve.Length;
 
-        public BezierLanePath(string name, LanePin from, LanePin to) : base(name, from, to)
+        public BezierLanePath(string name, LanePin from, LanePin to, LaneTrafficGroup allowedTraffic) : base(name, from, to, allowedTraffic)
         {
             Curve = new BezierPoseCurve(Pose.CreateRotationY(float.Pi) * from.LocalPose, to.LocalPose);
+        }
+
+        public BezierLanePath(string name, LanePin from, LanePin to) : this(name, from, to, from.Definition.AllowedTraffic)
+        {
         }
 
         protected override Pose GetLocalPoseCore(float s) => Curve.GetPose(s);

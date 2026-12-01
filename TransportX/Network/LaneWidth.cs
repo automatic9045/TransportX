@@ -20,7 +20,7 @@ namespace TransportX.Network
 
         public static LaneWidth Constant(float width) => new(width * 0.5f, width * 0.5f);
 
-        public static LaneWidth Opposition(LaneWidth a) => new LaneWidth(a.Right, a.Left);
+        public static LaneWidth Opposition(LaneWidth a) => new(a.Right, a.Left);
 
         public static LaneWidth Lerp(LaneWidth a, LaneWidth b, float t)
         {

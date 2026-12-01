@@ -5,9 +5,9 @@ using System.Text;
 using System.Threading.Tasks;
 
 using TransportX.Components;
+using TransportX.Diagnostics;
 using TransportX.Network;
 
-using TransportX.Extensions.Mathematics;
 using TransportX.Extensions.Network.Elements;
 using TransportX.Extensions.Network.Paths;
 
@@ -25,6 +25,7 @@ namespace TransportX.Scripting.Worlds.Commands
         private readonly int ToPinIndex;
 
         public Pose EndPose { get; }
+        public LaneTrafficGroup AllowedTraffic { get; set; }
         public WidthPointList Width { get; }
         public IComponentCollection<ITemplateComponent<ILanePath>> Components { get; } = new ComponentCollection<ITemplateComponent<ILanePath>>();
 
@@ -37,7 +38,34 @@ namespace TransportX.Scripting.Worlds.Commands
             ToPinIndex = toPinIndex;
 
             EndPose = toPort.GetPinLocalPose(toPinIndex);
+            AllowedTraffic = fromPinIndex < FromPort.Layout.Lanes.Count
+                ? FromPort.Layout.Lanes[FromPinIndex].AllowedTraffic
+                : new LaneTrafficGroup();
             Width = new(LaneWidth.Opposition(FromPort.Layout.Lanes[FromPinIndex].Width));
+        }
+
+        public JunctionPathTemplate AllowTraffic(string groupKey)
+        {
+            if (FromPinIndex < 0 || FromPort.Layout.Lanes.Count <= FromPinIndex) return this;
+
+            if (Parent.World.Commander.Network.LaneTraffic.Groups.GetValue(groupKey, out LaneTrafficGroup group))
+            {
+                LaneTrafficGroup fromAllowed = FromPort.Layout.Lanes[FromPinIndex].AllowedTraffic;
+                if (!group.Types.All(fromAllowed.Contains))
+                {
+                    ScriptError error = new(ErrorLevel.Error,
+                        $"進路種別グループ '{groupKey}' に、始点ピン '{FromPort.Name}[{FromPinIndex}]' で許容されていない進路種別が含まれています。");
+                    Parent.World.ErrorCollector.Report(error);
+                }
+
+                AllowedTraffic = group & fromAllowed;
+            }
+            else
+            {
+                AllowedTraffic = group;
+            }
+
+            return this;
         }
 
         public JunctionPathTemplate StraightToEnd(out double s)
@@ -66,7 +94,7 @@ namespace TransportX.Scripting.Worlds.Commands
             if (!IsFinalized) BezierToEnd();
             IsFinalized = true;
 
-            CompositeLanePath path = new(Key, from, to, Curves, Width.Items);
+            CompositeLanePath path = new(Key, from, to, AllowedTraffic, Curves, Width.Items);
             junction.Wire(path);
 
             return new JunctionPathFactoryCommand(Parent.World, Key, path, Props, Extrusions);
