@@ -11,7 +11,7 @@ namespace TransportX.Cameras
 {
     public abstract class Viewpoint : WorldObject
     {
-        public float FieldOfView { get; protected set; } = 1;
+        public float FieldOfView { get; protected set; } = float.Pi / 4;
 
         protected Viewpoint()
         {
