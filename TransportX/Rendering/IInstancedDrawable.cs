@@ -8,6 +8,6 @@ namespace TransportX.Rendering
 {
     public interface IInstancedDrawable
     {
-        void Draw(in DrawContext context);
+        void Draw(in InstancedDrawContext context);
     }
 }

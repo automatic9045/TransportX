@@ -72,24 +72,24 @@ namespace TransportX.Extensions.Rendering
             BoundingBox = BoundingBox.CreateFromPoints([Vector3.Zero, vector]);
         }
 
-        public void Draw(in DrawContext context)
+        public void Draw(in InstancedDrawContext context)
         {
-            context.DeviceContext.IASetVertexBuffers(0, 2,
-                [VertexBuffer, context.InstanceBuffer], [(uint)Vertex.Size, (uint)InstanceData.Size], [0, 0]);
+            context.DrawContext.DeviceContext.IASetVertexBuffers(0, 2,
+                [VertexBuffer, context.DrawContext.InstanceBuffer], [(uint)Vertex.Size, (uint)InstanceData.Size], [0, 0]);
 
-            context.DeviceContext.IASetPrimitiveTopology(PrimitiveTopology.LineList);
+            context.DrawContext.DeviceContext.IASetPrimitiveTopology(PrimitiveTopology.LineList);
 
             MaterialConstants materialConstants = new()
             {
                 BaseColor = Material.BaseColor,
             };
-            context.DeviceContext.UpdateSubresource(materialConstants, context.MaterialBuffer);
+            context.DrawContext.DeviceContext.UpdateSubresource(materialConstants, context.DrawContext.MaterialBuffer);
 
-            context.DeviceContext.PSSetShaderResource(0, null!);
+            context.DrawContext.DeviceContext.PSSetShaderResource(0, null!);
 
-            context.DeviceContext.Draw(2, 0);
+            context.DrawContext.DeviceContext.DrawInstanced(2, (uint)context.InstanceCount, 0, (uint)context.InstanceOffset);
         }
 
-        public void Draw(in DrawContext context, Material renderMaterial) => Draw(context);
+        public void Draw(in InstancedDrawContext context, Material renderMaterial) => Draw(context);
     }
 }

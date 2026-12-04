@@ -100,7 +100,7 @@ namespace TransportX.Rendering
             collector.Submit(this, world);
         }
 
-        public void Draw(in DrawContext context)
+        public void Draw(in InstancedDrawContext context)
         {
             for (int i = 0; i < Meshes.Count; i++)
             {

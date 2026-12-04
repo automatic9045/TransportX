@@ -12,12 +12,23 @@ using TransportX.Collections;
 
 namespace TransportX.Rendering.Backend
 {
-    public class RenderQueue : IRenderQueue
+    public class RenderQueue : IRenderQueue, IDisposable
     {
         private readonly ConcurrentDictionary<IInstancedDrawable, PooledBuffer<InstanceData>> Instances = [];
+        private readonly List<DrawBatch> Batches = [];
 
         public RenderQueue()
         {
+        }
+
+        public void Dispose()
+        {
+            foreach (PooledBuffer<InstanceData> perTarget in Instances.Values)
+            {
+                perTarget.Dispose();
+            }
+            Instances.Clear();
+            Batches.Clear();
         }
 
         public void Clear()
@@ -53,30 +64,71 @@ namespace TransportX.Rendering.Backend
 
         public unsafe void Render(in DrawContext context)
         {
-            foreach ((IInstancedDrawable target, PooledBuffer<InstanceData> perTarget) in Instances)
+            int maxInstanceCount = (int)context.InstanceBuffer.Description.ByteWidth / InstanceData.Size;
+            int bufferOffset = 0;
+            Span<InstanceData> destination = default;
+
+            try
             {
-                if (perTarget.Count == 0) continue;
-
-                ReadOnlySpan<InstanceData> fullSpan = perTarget.Span;
-                int maxInstanceCount = (int)context.InstanceBuffer.Description.ByteWidth / InstanceData.Size;
-
-                for (int offset = 0; offset < fullSpan.Length; offset += maxInstanceCount)
+                foreach ((IInstancedDrawable target, PooledBuffer<InstanceData> perTarget) in Instances)
                 {
-                    int count = int.Min(maxInstanceCount, fullSpan.Length - offset);
-                    ReadOnlySpan<InstanceData> slice = fullSpan.Slice(offset, count);
-
-                    MappedSubresource mapped = context.DeviceContext.Map(context.InstanceBuffer, 0, MapMode.WriteDiscard, MapFlags.None);
-                    Span<InstanceData> destination = new(mapped.DataPointer.ToPointer(), count);
-                    slice.CopyTo(destination);
-                    context.DeviceContext.Unmap(context.InstanceBuffer, 0);
-
-                    DrawContext instancedContext = context with
+                    ReadOnlySpan<InstanceData> remaining = perTarget.Span;
+                    while (!remaining.IsEmpty)
                     {
-                        InstanceCount = count,
-                    };
-                    target.Draw(instancedContext);
+                        if (bufferOffset == maxInstanceCount) FlushBatch(context, ref destination, ref bufferOffset);
+
+                        if (destination.IsEmpty)
+                        {
+                            MappedSubresource mapped = context.DeviceContext.Map(context.InstanceBuffer, 0, MapMode.WriteDiscard, MapFlags.None);
+                            destination = new Span<InstanceData>(mapped.DataPointer.ToPointer(), maxInstanceCount);
+                        }
+
+                        int count = int.Min(maxInstanceCount - bufferOffset, remaining.Length);
+                        remaining[..count].CopyTo(destination.Slice(bufferOffset, count));
+                        Batches.Add(new DrawBatch(target, bufferOffset, count));
+
+                        bufferOffset += count;
+                        remaining = remaining[count..];
+                    }
                 }
+
+                FlushBatch(context, ref destination, ref bufferOffset);
+            }
+            finally
+            {
+                if (!destination.IsEmpty)
+                {
+                    context.DeviceContext.Unmap(context.InstanceBuffer, 0);
+                }
+                Batches.Clear();
+            }
+
+
+            void FlushBatch(in DrawContext drawContext, ref Span<InstanceData> mappedDestination, ref int offset)
+            {
+                if (Batches.Count == 0) return;
+
+                drawContext.DeviceContext.Unmap(drawContext.InstanceBuffer, 0);
+                mappedDestination = default;
+
+                for (int i = 0; i < Batches.Count; i++)
+                {
+                    DrawBatch batch = Batches[i];
+                    InstancedDrawContext instancedContext = new()
+                    {
+                        DrawContext = drawContext,
+                        InstanceOffset = batch.InstanceOffset,
+                        InstanceCount = batch.InstanceCount,
+                    };
+                    batch.Target.Draw(instancedContext);
+                }
+
+                Batches.Clear();
+                offset = 0;
             }
         }
+
+
+        private readonly record struct DrawBatch(IInstancedDrawable Target, int InstanceOffset, int InstanceCount);
     }
 }

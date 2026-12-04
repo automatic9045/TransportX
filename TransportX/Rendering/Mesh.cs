@@ -113,14 +113,14 @@ namespace TransportX.Rendering
             IndexBuffer.Dispose();
         }
 
-        public void Draw(in DrawContext context, Material renderMaterial)
+        public void Draw(in InstancedDrawContext context, Material renderMaterial)
         {
-            SetVertexBuffersArray[1] = context.InstanceBuffer;
-            context.DeviceContext.IASetVertexBuffers(0, 2, SetVertexBuffersArray, VertexStrides, VertexOffsets);
-            context.DeviceContext.IASetIndexBuffer(IndexBuffer, Format.R32_UInt, 0);
-            context.DeviceContext.IASetPrimitiveTopology(Topology);
+            SetVertexBuffersArray[1] = context.DrawContext.InstanceBuffer;
+            context.DrawContext.DeviceContext.IASetVertexBuffers(0, 2, SetVertexBuffersArray, VertexStrides, VertexOffsets);
+            context.DrawContext.DeviceContext.IASetIndexBuffer(IndexBuffer, Format.R32_UInt, 0);
+            context.DrawContext.DeviceContext.IASetPrimitiveTopology(Topology);
 
-            if (context.BindMaterial)
+            if (context.DrawContext.BindMaterial)
             {
                 MaterialConstants materialConstants = new()
                 {
@@ -133,16 +133,16 @@ namespace TransportX.Rendering
                     ORMTextureMode = (uint)renderMaterial.ORMTexture.Mode,
                     EmissiveTextureMode = (uint)renderMaterial.EmissiveTexture.Mode,
                 };
-                context.DeviceContext.UpdateSubresource(materialConstants, context.MaterialBuffer);
+                context.DrawContext.DeviceContext.UpdateSubresource(materialConstants, context.DrawContext.MaterialBuffer);
 
-                context.DeviceContext.PSSetShaderResources(0, renderMaterial.TextureViews!);
+                context.DrawContext.DeviceContext.PSSetShaderResources(0, renderMaterial.TextureViews!);
             }
 
             uint indexCount = IndexBuffer.Description.ByteWidth / sizeof(uint);
-            context.DeviceContext.DrawIndexedInstanced(indexCount, (uint)context.InstanceCount, 0, 0, 0);
+            context.DrawContext.DeviceContext.DrawIndexedInstanced(indexCount, (uint)context.InstanceCount, 0, 0, (uint)context.InstanceOffset);
         }
 
-        public void Draw(in DrawContext context)
+        public void Draw(in InstancedDrawContext context)
         {
             Draw(context, Material);
         }

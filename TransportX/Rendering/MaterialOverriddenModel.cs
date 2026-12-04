@@ -55,7 +55,7 @@ namespace TransportX.Rendering
             collector.Submit(this, world);
         }
 
-        public void Draw(in DrawContext context)
+        public void Draw(in InstancedDrawContext context)
         {
             for (int i = 0; i < Meshes.Count; i++)
             {
@@ -88,8 +88,8 @@ namespace TransportX.Rendering
             {
             }
 
-            public void Draw(in DrawContext context, Material renderMaterial) => BaseMesh.Draw(context, renderMaterial);
-            public void Draw(in DrawContext context) => BaseMesh.Draw(context, Material);
+            public void Draw(in InstancedDrawContext context, Material renderMaterial) => BaseMesh.Draw(context, renderMaterial);
+            public void Draw(in InstancedDrawContext context) => BaseMesh.Draw(context, Material);
         }
     }
 }

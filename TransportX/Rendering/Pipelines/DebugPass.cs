@@ -69,6 +69,7 @@ namespace TransportX.Rendering.Pipelines
 
         public void Dispose()
         {
+            RenderQueue.Dispose();
             PipelineState.Dispose();
         }
 
@@ -112,7 +113,6 @@ namespace TransportX.Rendering.Pipelines
                 {
                     DeviceContext = deviceContext,
                     InstanceBuffer = Resources.InstanceBuffer,
-                    InstanceCount = 0,
                     MaterialBuffer = Resources.MaterialBuffer,
                 });
                 RenderQueue.Clear();

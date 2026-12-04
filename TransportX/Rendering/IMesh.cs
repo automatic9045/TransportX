@@ -15,7 +15,7 @@ namespace TransportX.Rendering
         Material Material { get; }
         string? DebugName { get; set; }
 
-        void Draw(in DrawContext context, Material renderMaterial);
-        void Draw(in DrawContext context);
+        void Draw(in InstancedDrawContext context, Material renderMaterial);
+        void Draw(in InstancedDrawContext context);
     }
 }
