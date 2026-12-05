@@ -21,6 +21,7 @@ namespace TransportX.Rendering
 
 
         private readonly ID3D11Buffer[] SetVertexBuffersArray;
+        private readonly uint IndexCount;
 
         public string Name { get; }
         public ID3D11Buffer VertexBuffer { get; }
@@ -60,6 +61,7 @@ namespace TransportX.Rendering
 
             SetVertexBuffersArray = new ID3D11Buffer[2];
             SetVertexBuffersArray[0] = VertexBuffer;
+            IndexCount = IndexBuffer.Description.ByteWidth / sizeof(uint);
         }
 
         public static unsafe Mesh Create(ID3D11Device device, string name, Vertex[] vertices, int[] indices, Material material,
@@ -138,8 +140,7 @@ namespace TransportX.Rendering
                 context.DrawContext.DeviceContext.PSSetShaderResources(0, renderMaterial.TextureViews!);
             }
 
-            uint indexCount = IndexBuffer.Description.ByteWidth / sizeof(uint);
-            context.DrawContext.DeviceContext.DrawIndexedInstanced(indexCount, (uint)context.InstanceCount, 0, 0, (uint)context.InstanceOffset);
+            context.DrawContext.DeviceContext.DrawIndexedInstanced(IndexCount, (uint)context.InstanceCount, 0, 0, (uint)context.InstanceOffset);
         }
 
         public void Draw(in InstancedDrawContext context)
