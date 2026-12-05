@@ -101,6 +101,8 @@ namespace TransportX.Rendering.Pipelines
 
         public void Execute(in RenderPassContext context, WorldBase world)
         {
+            if (context.ViewportSize.Width == 0 || context.ViewportSize.Height == 0) return;
+
             ID3D11DeviceContext deviceContext = Resources.Context.DeviceContext;
 
             deviceContext.OMSetRenderTargets(context.Surface.RenderTarget!, null);

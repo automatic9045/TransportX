@@ -228,7 +228,7 @@ namespace TransportX.Rendering.Pipelines
 
         public void Execute(in RenderPassContext context, WorldBase world)
         {
-            if (Buffer is null) throw new InvalidOperationException();
+            if (Buffer is null) return;
 
             ID3D11DeviceContext deviceContext = Resources.Context.DeviceContext;
             deviceContext.PSSetSampler(0, SamplerState);

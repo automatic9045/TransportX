@@ -31,6 +31,7 @@ namespace TransportX.Rendering.Pipelines
             if (context.ViewportSize.Width == 0 || context.ViewportSize.Height == 0)
             {
                 PostProcess.Reset();
+                return;
             }
 
             PostProcess.Setup(context.Surface.DepthStencil!, context.ViewportSize);

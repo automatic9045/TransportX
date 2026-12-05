@@ -120,6 +120,7 @@ namespace TransportX.Rendering.Pipelines
 
         public void Execute(in RenderPassContext context, WorldBase world)
         {
+            if (context.ViewportSize.Width == 0 || context.ViewportSize.Height == 0) return;
             if (SamplerDesc.MaxAnisotropy != context.Options.MaxAnisotropy)
             {
                 UpdateSamplerState((uint)context.Options.MaxAnisotropy);
