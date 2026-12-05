@@ -11,9 +11,9 @@ using Vortice.Direct3D;
 using Vortice.Direct3D11;
 using Vortice.Mathematics;
 
+using TransportX.Environment;
 using TransportX.Rendering.Backend;
 using TransportX.Worlds;
-using TransportX.Environment;
 
 namespace TransportX.Rendering.Pipelines
 {
@@ -40,7 +40,8 @@ namespace TransportX.Rendering.Pipelines
         private PostProcessingBuffer? Buffer = null;
 
         private int StagingIndex = -1;
-        private float Exposure = 0;
+        private bool IsExposureInitialized = false;
+        private float Exposure = 1;
 
         public PostProcessPass(RenderResourceSet resources)
         {
@@ -278,25 +279,32 @@ namespace TransportX.Rendering.Pipelines
             int writeIndex = StagingIndex < 0 ? 0 : 1 - StagingIndex;
             deviceContext.CopyResource(Buffer.StagingTextures[writeIndex], Buffer.LuminanceBuffer.Texture);
 
-            float sceneLuminanceLog = 0;
+            EnvironmentProfile environment = world.DefaultEnvironment;
             if (0 <= StagingIndex)
             {
                 int readIndex = StagingIndex;
                 MappedSubresource map = deviceContext.Map(Buffer.StagingTextures[readIndex], 0, MapMode.Read, MapFlags.None);
+                float sceneLuminanceLog;
                 unsafe
                 {
                     sceneLuminanceLog = (float)Unsafe.Read<Half>(map.DataPointer.ToPointer());
                 }
                 deviceContext.Unmap(Buffer.StagingTextures[readIndex], 0);
+
+                float targetExposure = float.Clamp(environment.Exposure.Key / (float.Exp(sceneLuminanceLog) + 0.0001f), environment.Exposure.Min, environment.Exposure.Max);
+                if (!IsExposureInitialized)
+                {
+                    Exposure = targetExposure;
+                    IsExposureInitialized = true;
+                }
+                else
+                {
+                    float adaptationSpeed = Exposure < targetExposure ? environment.Exposure.DarkAdaptationSpeed : environment.Exposure.LightAdaptationSpeed;
+                    Exposure = float.Lerp(Exposure, targetExposure, float.Min(1, (float)context.Elapsed.TotalSeconds * adaptationSpeed));
+                }
             }
 
             StagingIndex = writeIndex;
-
-            EnvironmentProfile environment = world.DefaultEnvironment;
-            float targetExposure = environment.Exposure.Key / (float.Exp(sceneLuminanceLog) + 0.0001f);
-            targetExposure = float.Clamp(targetExposure, environment.Exposure.Min, environment.Exposure.Max);
-            float adaptationSpeed = Exposure < targetExposure ? environment.Exposure.DarkAdaptationSpeed : environment.Exposure.LightAdaptationSpeed;
-            Exposure = float.Lerp(Exposure, targetExposure, float.Min(1, (float)context.Elapsed.TotalSeconds * adaptationSpeed));
 
 
             float grayIn = environment.Exposure.Key;
