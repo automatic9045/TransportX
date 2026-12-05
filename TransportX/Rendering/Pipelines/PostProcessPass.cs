@@ -27,8 +27,10 @@ namespace TransportX.Rendering.Pipelines
         private readonly ID3D11Buffer PostProcessBuffer;
         private readonly ID3D11Buffer BlurBuffer;
 
+        private readonly ID3D11ComputeShader LuminanceHistogramShader;
+        private readonly ID3D11ComputeShader LuminanceAverageShader;
+
         private readonly GraphicsPipelineState DeferredLightingState;
-        private readonly GraphicsPipelineState LuminanceExtractState;
         private readonly GraphicsPipelineState ExtractState;
         private readonly GraphicsPipelineState DownsampleState;
         private readonly GraphicsPipelineState UpsampleState;
@@ -132,15 +134,13 @@ namespace TransportX.Rendering.Pipelines
             };
 
 
-            using Blob luminanceExtractPSBlob = ShaderFactory.CompileFromResource("PostProcess.LuminanceExtractPS.hlsl", "main", "PS", "ps_5_0");
-            ID3D11PixelShader luminanceExtractPixelShader = device.CreatePixelShader(luminanceExtractPSBlob);
-            DXResources.Add(luminanceExtractPixelShader);
+            using Blob luminanceHistogramCSBlob = ShaderFactory.CompileFromResource("PostProcess.LuminanceHistogramCS.hlsl", "main", "CS", "cs_5_0");
+            LuminanceHistogramShader = device.CreateComputeShader(luminanceHistogramCSBlob);
+            DXResources.Add(LuminanceHistogramShader);
 
-            LuminanceExtractState = baseState with
-            {
-                PixelShader = luminanceExtractPixelShader,
-                BlendState = opaqueBlendState,
-            };
+            using Blob luminanceAverageCSBlob = ShaderFactory.CompileFromResource("PostProcess.LuminanceAverageCS.hlsl", "main", "CS", "cs_5_0");
+            LuminanceAverageShader = device.CreateComputeShader(luminanceAverageCSBlob);
+            DXResources.Add(LuminanceAverageShader);
 
 
             using Blob extractPSBlob = ShaderFactory.CompileFromResource("PostProcess.ExtractPS.hlsl", "main", "PS", "ps_5_0");
@@ -250,17 +250,30 @@ namespace TransportX.Rendering.Pipelines
             deviceContext.PSSetShaderResource(2, null!);
 
 
-            // 2. Luminance Extraction
+            // 2. Luminance Extraction (Compute Shader Histogram)
 
-            Resources.Context.ApplyState(LuminanceExtractState);
+            deviceContext.OMSetRenderTargets((ID3D11RenderTargetView)null!, null);
+            deviceContext.ClearUnorderedAccessView(Buffer.HistogramUAV, Int4.Zero);
 
-            deviceContext.OMSetRenderTargets(Buffer.LuminanceBuffer.RenderTargetView, null);
-            deviceContext.RSSetViewport(0, 0, 1, 1);
-            deviceContext.PSSetShaderResource(0, Buffer.ResolvedHdrBuffer.ShaderResourceView);
-            deviceContext.PSSetShaderResource(1, Buffer.RawShadowDepthBuffer.ShaderResourceView);
-            deviceContext.Draw(3, 0);
-            deviceContext.PSSetShaderResource(0, null!);
-            deviceContext.PSSetShaderResource(1, null!);
+            deviceContext.CSSetShader(LuminanceHistogramShader);
+            deviceContext.CSSetShaderResource(0, Buffer.ResolvedHdrBuffer.ShaderResourceView);
+            deviceContext.CSSetShaderResource(1, Buffer.RawShadowDepthBuffer.ShaderResourceView);
+            deviceContext.CSSetUnorderedAccessView(0, Buffer.HistogramUAV);
+
+            uint groupsX = (uint)(((Buffer.Size.Width + 1) / 2 + 15) / 16);
+            uint groupsY = (uint)(((Buffer.Size.Height + 1) / 2 + 15) / 16);
+            deviceContext.Dispatch(groupsX, groupsY, 1);
+
+            deviceContext.CSSetShaderResource(0, null!);
+            deviceContext.CSSetShaderResource(1, null!);
+
+            deviceContext.CSSetShader(LuminanceAverageShader);
+            deviceContext.CSSetUnorderedAccessView(1, Buffer.LuminanceUAV);
+            deviceContext.Dispatch(1, 1, 1);
+
+            deviceContext.CSSetUnorderedAccessView(0, null!);
+            deviceContext.CSSetUnorderedAccessView(1, null!);
+            deviceContext.CSSetShader(null!);
 
             int writeIndex = StagingIndex < 0 ? 0 : 1 - StagingIndex;
             deviceContext.CopyResource(Buffer.StagingTextures[writeIndex], Buffer.LuminanceBuffer.Texture);

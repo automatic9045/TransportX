@@ -30,6 +30,9 @@ namespace TransportX.Rendering.Pipelines
         public RenderTexture RawShadowDepthBuffer { get; }
 
         public RenderTexture LuminanceBuffer { get; }
+        public ID3D11UnorderedAccessView LuminanceUAV { get; }
+        public ID3D11Buffer HistogramBuffer { get; }
+        public ID3D11UnorderedAccessView HistogramUAV { get; }
         public IReadOnlyList<ID3D11Texture2D> StagingTextures { get; }
 
         public IReadOnlyList<RenderTexture> BloomMips { get; }
@@ -68,10 +71,33 @@ namespace TransportX.Rendering.Pipelines
                 ArraySize = 1,
                 Format = Format.R16_Float,
                 SampleDescription = new SampleDescription(1, 0),
-                BindFlags = BindFlags.RenderTarget | BindFlags.ShaderResource,
+                BindFlags = BindFlags.RenderTarget | BindFlags.ShaderResource | BindFlags.UnorderedAccess,
                 Usage = ResourceUsage.Default,
             };
             LuminanceBuffer = new RenderTexture(Context.Device, luminanceDesc);
+            LuminanceUAV = Context.Device.CreateUnorderedAccessView(LuminanceBuffer.Texture);
+
+            BufferDescription histogramDesc = new()
+            {
+                ByteWidth = 64 * sizeof(uint),
+                Usage = ResourceUsage.Default,
+                BindFlags = BindFlags.UnorderedAccess,
+                CPUAccessFlags = CpuAccessFlags.None,
+                MiscFlags = ResourceOptionFlags.BufferAllowRawViews,
+            };
+            HistogramBuffer = Context.Device.CreateBuffer(histogramDesc);
+            UnorderedAccessViewDescription histogramUavDesc = new()
+            {
+                Format = Format.R32_Typeless,
+                ViewDimension = UnorderedAccessViewDimension.Buffer,
+                Buffer = new BufferUnorderedAccessView()
+                {
+                    FirstElement = 0,
+                    NumElements = 64,
+                    Flags = BufferUnorderedAccessViewFlags.Raw,
+                },
+            };
+            HistogramUAV = Context.Device.CreateUnorderedAccessView(HistogramBuffer, histogramUavDesc);
 
             Texture2DDescription stagingDesc = new()
             {
@@ -138,7 +164,10 @@ namespace TransportX.Rendering.Pipelines
             ResolvedHdrBuffer.Dispose();
             RawShadowDepthBuffer.Dispose();
 
+            LuminanceUAV.Dispose();
             LuminanceBuffer.Dispose();
+            HistogramUAV.Dispose();
+            HistogramBuffer.Dispose();
             for (int i = 0; i < StagingTextureCount; i++) StagingTextures[i].Dispose();
 
             for (int i = 0; i < BloomMipCount; i++) BloomMips[i].Dispose();
