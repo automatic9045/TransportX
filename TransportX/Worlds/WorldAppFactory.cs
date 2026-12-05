@@ -72,7 +72,7 @@ namespace TransportX.Worlds
             graphicsClient.SwapChain!.Present(1, PresentFlags.None);
 
             AudioHost audioHost = new();
-            AudioClient audioClient = new();
+            AudioClient audioClient = new(audioHost);
 
             InputHost inputHost = new(host.Platform.Input, hwnd);
             InputClient inputClient = InputClientFactory.Create(inputHost, config.Input, errorCollector);

@@ -4,45 +4,87 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Multimedia;
-using Vortice.XAudio2;
+using Silk.NET.OpenAL;
+using Silk.NET.OpenAL.Extensions.Creative;
 
 namespace TransportX.Audio
 {
-    public class AudioHost : IAudioHost
+    public unsafe class AudioHost : IAudioHost
     {
-        private const int DefaultSampleRate = 48000;
+        private Device* Device;
+        private Context* Context;
+        private bool IsDisposed = false;
 
-
-        public IXAudio2 XAudio2 { get; }
-        public IXAudio2MasteringVoice MasteringVoice { get; }
-        public X3DAudio X3DAudio { get; }
+        public AL AL { get; }
+        public ALContext ALC { get; }
+        public EffectExtension? EFX { get; }
 
         public AudioHost()
         {
-            XAudio2 = Vortice.XAudio2.XAudio2.XAudio2Create();
-            MasteringVoice = XAudio2.CreateMasteringVoice();
-            X3DAudio = new X3DAudio(MasteringVoice.ChannelMask);
+            ALC = ALContext.GetApi(true);
+            AL = AL.GetApi(true);
+
+            Device = ALC.OpenDevice(string.Empty);
+            if (Device is null)
+            {
+                throw new InvalidOperationException("OpenAL オーディオデバイスを開けませんでした。");
+            }
+
+            Context = ALC.CreateContext(Device, null);
+            if (Context is null)
+            {
+                ALC.CloseDevice(Device);
+                Device = null;
+                throw new InvalidOperationException("OpenAL コンテキストを作成できませんでした。");
+            }
+
+            ALC.MakeContextCurrent(Context);
+
+            if (AL.TryGetExtension(out EffectExtension efx))
+            {
+                EFX = efx;
+            }
+
+            AL.DistanceModel(DistanceModel.None);
+            AL.SetListenerProperty(ListenerFloat.Gain, 1);
+            AL.DopplerFactor(1);
+            AL.SpeedOfSound(343.3f);
         }
 
         public void Dispose()
         {
-            MasteringVoice.Dispose();
-            XAudio2.Dispose();
+            if (IsDisposed) return;
+            IsDisposed = true;
+
+            ALC.MakeContextCurrent(null);
+
+            if (Context is not null)
+            {
+                ALC.DestroyContext(Context);
+                Context = null;
+            }
+
+            if (Device is not null)
+            {
+                ALC.CloseDevice(Device);
+                Device = null;
+            }
+
+            EFX?.Dispose();
+            AL.Dispose();
+            ALC.Dispose();
         }
 
         public ISoundSource CreateSoundSource(float maxFrequencyRatio, AudioChannelType channelType = AudioChannelType.Stereo)
         {
-            WaveFormat format = WaveFormat.CreateIeeeFloatWaveFormat(DefaultSampleRate, (int)channelType);
-            IXAudio2SourceVoice sourceVoice = XAudio2.CreateSourceVoice(format, maxFrequencyRatio: maxFrequencyRatio);
-            return new SoundSource(sourceVoice, maxFrequencyRatio);
+            uint sourceId = AL.GenSource();
+            return new SoundSource(this, sourceId, maxFrequencyRatio, channelType);
         }
 
         public ISoundSource3D CreateSoundSource3D(float maxFrequencyRatio)
         {
-            WaveFormat format = WaveFormat.CreateIeeeFloatWaveFormat(DefaultSampleRate, 1);
-            IXAudio2SourceVoice sourceVoice = XAudio2.CreateSourceVoice(format, maxFrequencyRatio: maxFrequencyRatio);
-            return new SoundSource3D(MasteringVoice, X3DAudio, sourceVoice, maxFrequencyRatio);
+            uint sourceId = AL.GenSource();
+            return new SoundSource3D(this, sourceId, maxFrequencyRatio);
         }
     }
 }

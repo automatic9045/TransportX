@@ -45,7 +45,7 @@ namespace TransportX.Scripting.Commands
                         string soundKey = line[0];
                         string soundPath = Path.Combine(list.ListDirectory, line[1]);
 
-                        SoundAsset sound = SoundAsset.FromFile(soundPath);
+                        SoundAsset sound = SoundAsset.FromFile(AudioHost, soundPath);
                         sounds.Add(soundKey, sound);
                     }
                     catch (Exception ex)

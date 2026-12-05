@@ -5,8 +5,6 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.XAudio2;
-
 using TransportX.Spatial;
 
 namespace TransportX.Audio
@@ -18,7 +16,7 @@ namespace TransportX.Audio
 
         IMovable? AttachedTo { get; set; }
 
-        void Tick(Listener listener, ChunkIndex cameraChunk, TimeSpan elapsed);
+        void Tick(AudioListener listener, ChunkIndex cameraChunk, TimeSpan elapsed);
 
 
         private new class Null : ISoundSource.Null, ISoundSource3D
@@ -35,7 +33,7 @@ namespace TransportX.Audio
                 remove { }
             }
 
-            public void Tick(Listener listener, ChunkIndex cameraChunk, TimeSpan elapsed)
+            public void Tick(AudioListener listener, ChunkIndex cameraChunk, TimeSpan elapsed)
             {
             }
         }

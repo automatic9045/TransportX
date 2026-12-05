@@ -4,16 +4,16 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Multimedia;
-using Vortice.XAudio2;
+using Silk.NET.OpenAL;
+using Silk.NET.OpenAL.Extensions.Creative;
 
 namespace TransportX.Audio
 {
     public interface IAudioHost : IDisposable
     {
-        IXAudio2 XAudio2 { get; }
-        IXAudio2MasteringVoice MasteringVoice { get; }
-        X3DAudio X3DAudio { get; }
+        AL AL { get; }
+        ALContext ALC { get; }
+        EffectExtension? EFX { get; }
 
         ISoundSource CreateSoundSource(float maxFrequencyRatio, AudioChannelType channelType = AudioChannelType.Stereo);
         ISoundSource3D CreateSoundSource3D(float maxFrequencyRatio);

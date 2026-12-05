@@ -5,20 +5,33 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.XAudio2;
+using Silk.NET.OpenAL;
+using Silk.NET.OpenAL.Extensions.Creative;
 
+using TransportX.Mathematics;
 using TransportX.Spatial;
 
 namespace TransportX.Audio
 {
     public class SoundSource3D : SoundSource, ISoundSource3D
     {
-        private readonly Mathematics.Vector3LowPassFilter VelocityFilter = new(0.05f);
-        private readonly IXAudio2MasteringVoice MasteringVoice;
-        private readonly X3DAudio X3DAudio;
+        private const int DirectFilterProperty = 0x20005; // AL_DIRECT_FILTER
+        private const float CurveDistanceScaler = 50;
+        private const float InnerRadius = 1;
 
-        public Emitter Emitter { get; }
-        public DspSettings DspSettings { get; }
+        private static readonly (float Distance, float Gain)[] VolumeCurve = [
+            (0.00f, 1.00f),
+            (0.15f, 0.85f),
+            (0.25f, 0.70f),
+            (0.50f, 0.30f),
+            (0.75f, 0.10f),
+            (1.00f, 0.00f),
+        ];
+
+        private readonly Vector3LowPassFilter VelocityFilter = new(0.05f);
+        private uint FilterId = 0;
+        private float LastDistanceGain = 0;
+
         public IMovable? AttachedTo { get; set; } = null;
 
         public WorldPose WorldPose
@@ -36,37 +49,51 @@ namespace TransportX.Audio
 
         public event MovedEventHandler? Moved;
 
-        public SoundSource3D(IXAudio2MasteringVoice masteringVoice, X3DAudio x3dAudio, IXAudio2SourceVoice sourceVoice, float maxFrequencyRatio)
-            : base(sourceVoice, maxFrequencyRatio)
+        public override float Volume
         {
-            MasteringVoice = masteringVoice;
-            X3DAudio = x3dAudio;
-
-            Emitter = new Emitter()
+            get => field;
+            set
             {
-                ChannelCount = 1,
-                CurveDistanceScaler = 50,
-                DopplerScaler = 1,
-                InnerRadius = 1,
-                InnerRadiusAngle = 0,
-                VolumeCurve = [
-                    new CurvePoint() { Distance = 0,     DspSetting = 1 },
-                    new CurvePoint() { Distance = 0.15f, DspSetting = 0.85f },
-                    new CurvePoint() { Distance = 0.25f, DspSetting = 0.7f },
-                    new CurvePoint() { Distance = 0.5f,  DspSetting = 0.3f },
-                    new CurvePoint() { Distance = 0.75f, DspSetting = 0.1f },
-                    new CurvePoint() { Distance = 1,     DspSetting = 0 },
-                ],
-            };
+                field = float.Max(0, value);
+                if (SourceId != 0) AudioHost.AL.SetSourceProperty(SourceId, SourceFloat.Gain, field * LastDistanceGain);
+            }
+        } = 1;
 
-            DspSettings = new DspSettings(1, MasteringVoice.VoiceDetails.InputChannels);
+        public SoundSource3D(IAudioHost audioHost, uint sourceId, float maxFrequencyRatio)
+            : base(audioHost, sourceId, maxFrequencyRatio, AudioChannelType.Mono)
+        {
+            AudioHost.AL.SetSourceProperty(SourceId, SourceBoolean.SourceRelative, false);
+            AudioHost.AL.SetSourceProperty(SourceId, SourceFloat.Gain, 0);
 
-            float[] silentMatrix = new float[MasteringVoice.VoiceDetails.InputChannels];
-            SourceVoice.SetOutputMatrix(MasteringVoice, 1, MasteringVoice.VoiceDetails.InputChannels, silentMatrix);
+            if (AudioHost.EFX is not null)
+            {
+                FilterId = AudioHost.EFX.GenFilter();
+                AudioHost.EFX.SetFilterProperty(FilterId, FilterInteger.FilterType, (int)FilterType.Lowpass);
+                AudioHost.EFX.SetFilterProperty(FilterId, FilterFloat.LowpassGain, 1);
+                AudioHost.EFX.SetFilterProperty(FilterId, FilterFloat.LowpassGainHF, 1);
+                AudioHost.AL.SetSourceProperty(SourceId, (SourceInteger)DirectFilterProperty, (int)FilterId);
+            }
         }
 
-        public void Tick(Listener listener, ChunkIndex cameraChunk, TimeSpan elapsed)
+        public override void Dispose()
         {
+            if (FilterId != 0 && AudioHost.EFX is not null)
+            {
+                if (SourceId != 0)
+                {
+                    AudioHost.AL.SetSourceProperty(SourceId, (SourceInteger)DirectFilterProperty, 0);
+                }
+                AudioHost.EFX.DeleteFilter(FilterId);
+                FilterId = 0;
+            }
+
+            base.Dispose();
+        }
+
+        public void Tick(AudioListener listener, ChunkIndex cameraChunk, TimeSpan elapsed)
+        {
+            if (SourceId == 0) return;
+
             if (AttachedTo is not null)
             {
                 WorldPose = AttachedTo.WorldPose;
@@ -74,25 +101,46 @@ namespace TransportX.Audio
                 AngularVelocity = AttachedTo.AngularVelocity;
             }
 
-            Emitter.OrientFront = WorldPose.Pose.Direction;
-            Emitter.OrientTop = WorldPose.Pose.Up;
+            Vector3 positionLH = WorldPose.Pose.Position + (WorldPose.Chunk - cameraChunk).Position;
+            Vector3 velocityLH = VelocityFilter.Next(Velocity, elapsed);
 
-            Emitter.Position = WorldPose.Pose.Position + (WorldPose.Chunk - cameraChunk).Position;
-            Emitter.Velocity = VelocityFilter.Next(Velocity, elapsed);
+            // TransportX は左手座標系 (Z前方)、OpenAL は右手座標系 (-Z前方) のため Z を反転する
+            Vector3 positionRH = new(positionLH.X, positionLH.Y, -positionLH.Z);
+            Vector3 velocityRH = new(velocityLH.X, velocityLH.Y, -velocityLH.Z);
 
-            X3DAudio.Calculate(listener, Emitter, CalculateFlags.Matrix | CalculateFlags.Doppler | CalculateFlags.LpfDirect | CalculateFlags.Reverb, DspSettings);
+            AudioHost.AL.SetSourceProperty(SourceId, SourceVector3.Position, positionRH);
+            AudioHost.AL.SetSourceProperty(SourceId, SourceVector3.Velocity, velocityRH);
 
-            SourceVoice.SetOutputMatrix(MasteringVoice, 1, MasteringVoice.VoiceDetails.InputChannels, DspSettings.MatrixCoefficients);
-            SourceVoice.SetFrequencyRatio(float.Clamp(Pitch * DspSettings.DopplerFactor, XAudio2.MinimumFrequencyRatio, MaxFrequencyRatio), XAudio2.CommitNow);
-            SourceVoice.SetVolume(Volume);
+            float distance = Vector3.Distance(listener.Position, positionLH);
+            LastDistanceGain = EvaluateVolumeCurve(distance);
+            AudioHost.AL.SetSourceProperty(SourceId, SourceFloat.Gain, Volume * LastDistanceGain);
 
-            FilterParameters filterParameters = new()
+            if (FilterId != 0 && AudioHost.EFX is not null)
             {
-                Type = FilterType.LowPassFilter,
-                Frequency = 2 * float.Sin(float.Pi / 6 * DspSettings.LpfDirectCoefficient),
-                OneOverQ = 1,
-            };
-            SourceVoice.SetFilterParameters(filterParameters, XAudio2.CommitNow);
+                float t = float.Clamp(distance / CurveDistanceScaler, 0, 1);
+                float gainHf = float.Lerp(1, 0.25f, t);
+                AudioHost.EFX.SetFilterProperty(FilterId, FilterFloat.LowpassGainHF, gainHf);
+                AudioHost.AL.SetSourceProperty(SourceId, (SourceInteger)DirectFilterProperty, (int)FilterId);
+            }
+        }
+
+        private static float EvaluateVolumeCurve(float distance)
+        {
+            if (distance <= InnerRadius) return 1;
+
+            float normalized = float.Clamp(distance / CurveDistanceScaler, 0, 1);
+            for (int i = 0; i < VolumeCurve.Length - 1; i++)
+            {
+                (float d0, float g0) = VolumeCurve[i];
+                (float d1, float g1) = VolumeCurve[i + 1];
+                if (normalized <= d1)
+                {
+                    float t = (normalized - d0) / (d1 - d0);
+                    return float.Lerp(g0, g1, t);
+                }
+            }
+
+            return 0f;
         }
     }
 }

@@ -1,22 +1,36 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Text;
-using System.Threading;
 using System.Threading.Tasks;
 
-using Vortice.XAudio2;
+using Silk.NET.OpenAL;
 
 namespace TransportX.Audio
 {
     public class SoundSource : ISoundSource
     {
-        protected readonly float MaxFrequencyRatio;
+        protected const float MinimumFrequencyRatio = 1f / 1024;
 
-        public IXAudio2SourceVoice SourceVoice { get; }
+        protected readonly IAudioHost AudioHost;
+        protected readonly float MaxFrequencyRatio;
+        protected readonly AudioChannelType ChannelType;
+
+        private bool IsDisposed = false;
+
+        public uint SourceId { get; private set; }
         public ISoundAsset? Asset { get; private set; } = null;
 
-        public bool IsPlaying => 0 < SourceVoice.StateNoSamplesPlayed.BuffersQueued;
+        public bool IsPlaying
+        {
+            get
+            {
+                if (SourceId == 0) return false;
+                AudioHost.AL.GetSourceProperty(SourceId, GetSourceInteger.SourceState, out int state);
+                return state == (int)SourceState.Playing;
+            }
+        }
 
         public virtual float Volume
         {
@@ -24,7 +38,7 @@ namespace TransportX.Audio
             set
             {
                 field = float.Max(0, value);
-                SourceVoice.SetVolume(field);
+                if (SourceId != 0) AudioHost.AL.SetSourceProperty(SourceId, SourceFloat.Gain, field);
             }
         } = 1;
 
@@ -33,55 +47,62 @@ namespace TransportX.Audio
             get => field;
             set
             {
-                field = float.Clamp(value, XAudio2.MinimumFrequencyRatio, MaxFrequencyRatio);
-                SourceVoice.SetFrequencyRatio(field, XAudio2.CommitNow);
+                field = float.Clamp(value, MinimumFrequencyRatio, MaxFrequencyRatio);
+                if (SourceId != 0) AudioHost.AL.SetSourceProperty(SourceId, SourceFloat.Pitch, field);
             }
         } = 1;
 
-        public SoundSource(IXAudio2SourceVoice sourceVoice, float maxFrequencyRatio)
+        public SoundSource(IAudioHost audioHost, uint sourceId, float maxFrequencyRatio, AudioChannelType channelType)
         {
-            SourceVoice = sourceVoice;
+            AudioHost = audioHost;
+            SourceId = sourceId;
             MaxFrequencyRatio = maxFrequencyRatio;
+            ChannelType = channelType;
+
+            AudioHost.AL.SetSourceProperty(SourceId, SourceBoolean.SourceRelative, true);
+            AudioHost.AL.SetSourceProperty(SourceId, SourceVector3.Position, Vector3.Zero);
+            AudioHost.AL.SetSourceProperty(SourceId, SourceFloat.Gain, Volume);
+            AudioHost.AL.SetSourceProperty(SourceId, SourceFloat.Pitch, Pitch);
         }
 
-        public void Dispose()
+        public virtual void Dispose()
         {
-            SourceVoice.Stop();
-            SourceVoice.Dispose();
+            if (IsDisposed) return;
+            IsDisposed = true;
+
+            if (SourceId != 0)
+            {
+                AudioHost.AL.SourceStop(SourceId);
+                AudioHost.AL.SetSourceProperty(SourceId, SourceInteger.Buffer, 0);
+                AudioHost.AL.DeleteSource(SourceId);
+                SourceId = 0;
+            }
+            Asset = null;
         }
 
         public virtual void Play(ISoundAsset asset, bool loop)
         {
+            if (SourceId == 0 || asset.BufferId == 0) return;
             if (IsPlaying) Stop();
 
-            if (SourceVoice.VoiceDetails.InputChannels != asset.Format.Channels)
+            if ((int)ChannelType != asset.Channels)
             {
                 throw new InvalidOperationException(
-                    $"ボイスのチャンネル数 ({SourceVoice.VoiceDetails.InputChannels}ch) とアセットのチャンネル数 ({asset.Format.Channels}ch) が一致しません。");
+                    $"ボイスのチャンネル数 ({(int)ChannelType}ch) とアセットのチャンネル数 ({asset.Channels}ch) が一致しません。");
             }
 
             Asset = asset;
-            Asset.Buffer.LoopCount = (uint)(loop ? XAudio2.LoopInfinite : XAudio2.NoLoopRegion);
-
-            uint targetRate = (uint)asset.Format.SampleRate;
-            if (SourceVoice.VoiceDetails.InputSampleRate != targetRate)
-            {
-                while (0 < SourceVoice.StateNoSamplesPlayed.BuffersQueued)
-                {
-                    Thread.Yield();
-                }
-
-                SourceVoice.SetSourceSampleRate(targetRate);
-            }
-
-            SourceVoice.SubmitSourceBuffer(asset.Buffer, asset.DecodedPacketsInfo);
-            SourceVoice.Start();
+            AudioHost.AL.SetSourceProperty(SourceId, SourceInteger.Buffer, (int)asset.BufferId);
+            AudioHost.AL.SetSourceProperty(SourceId, SourceBoolean.Looping, loop);
+            AudioHost.AL.SourcePlay(SourceId);
         }
 
         public void Stop()
         {
-            SourceVoice.Stop();
-            SourceVoice.FlushSourceBuffers();
+            if (SourceId == 0) return;
+
+            AudioHost.AL.SourceStop(SourceId);
+            AudioHost.AL.SetSourceProperty(SourceId, SourceInteger.Buffer, 0);
             Asset = null;
         }
     }

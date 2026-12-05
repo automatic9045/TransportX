@@ -119,6 +119,7 @@ namespace TransportX.Worlds
             DebugInput.Dispose();
 
             World.Dispose();
+            World.AudioHost.Dispose();
 
             PhysicsHost.Dispose();
             Renderer.Dispose();

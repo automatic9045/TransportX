@@ -4,9 +4,6 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Multimedia;
-using Vortice.XAudio2;
-
 namespace TransportX.Audio
 {
     public interface ISoundAsset : IDisposable
@@ -14,22 +11,21 @@ namespace TransportX.Audio
         public static ISoundAsset Empty = new Null();
 
 
-        WaveFormat Format { get; }
+        uint BufferId { get; }
+        int Channels { get; }
+        int SampleRate { get; }
         TimeSpan Duration { get; }
-        AudioBuffer Buffer { get; }
-        uint[]? DecodedPacketsInfo { get; }
 
 
         private class Null : ISoundAsset
         {
-            public WaveFormat Format { get; } = new(44100, 16, 1);
+            public uint BufferId => 0;
+            public int Channels => 1;
+            public int SampleRate => 44100;
             public TimeSpan Duration => TimeSpan.Zero;
-            public AudioBuffer Buffer { get; } = new();
-            public uint[]? DecodedPacketsInfo { get; } = null;
 
             public void Dispose()
             {
-                Buffer.Dispose();
             }
         }
     }
