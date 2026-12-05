@@ -8,15 +8,12 @@ using System.Threading.Tasks;
 using TransportX.Rendering;
 using TransportX.Traffic;
 
-using TransportX.Extensions.Rendering;
-
 namespace TransportX.Extensions.Traffic
 {
     public class TrafficSensorDebugVisual : IDebugDrawable
     {
         private readonly IWorldObject Origin;
 
-        private DynamicLineMesh? Mesh = null;
         private WireframeDebugModel? Model = null;
 
         public ITrafficEntity? Target { get; set; } = null;
@@ -46,19 +43,21 @@ namespace TransportX.Extensions.Traffic
 
             if (Model is null)
             {
-                Mesh = new DynamicLineMesh(context.DeviceContext.Device, string.Empty, Material.Default());
-                Model = new WireframeDebugModel([Mesh]);
+                Model = WireframeDebugModel.CreateLine(context.DeviceContext.Device, Material.Default(), Vector3.Zero, Vector3.UnitZ);
                 DebugName = DebugName;
             }
 
+            Vector3 origin = Origin.WorldPose.Pose.Position + context.ChunkOffset.Position;
             float lengthShift = IsTargetOncoming ? 0 : Target.Length;
             Vector3 worldDelta = Origin.GetOffset(Target) - Target.WorldPose.Pose.Direction * lengthShift;
-            Vector3 localDelta = Vector3.Transform(worldDelta, Quaternion.Inverse(Origin.WorldPose.Pose.Orientation));
 
-            Mesh!.Material.BaseColor = DebugColor.ToLinear();
-            Mesh.SetVector(context.DeviceContext, localDelta);
+            Model.Color = DebugColor;
 
-            Matrix4x4 world = (Origin.WorldPose.Pose * context.ChunkOffset.Pose).ToMatrix4x4();
+            Matrix4x4 world = new(
+                1, 0, 0, 0,
+                0, 1, 0, 0,
+                worldDelta.X, worldDelta.Y, worldDelta.Z, 0,
+                origin.X, origin.Y, origin.Z, 1);
             context.DrawModel(Model, world);
         }
     }

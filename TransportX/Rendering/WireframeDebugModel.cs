@@ -76,6 +76,18 @@ namespace TransportX.Rendering
             return new WireframeDebugModel([mesh]);
         }
 
+        public static WireframeDebugModel CreateLine(ID3D11Device device, Material material, Vector3 from, Vector3 to)
+        {
+            Vertex[] vertices = [
+                new(from, Vector4.One),
+                new(to, Vector4.One),
+            ];
+            int[] indices = [0, 1];
+
+            Mesh mesh = Mesh.Create(device, string.Empty, vertices, indices, material, PrimitiveTopology.LineList);
+            return new WireframeDebugModel([mesh]);
+        }
+
         public virtual void Dispose()
         {
             foreach (IMesh mesh in Meshes) mesh.Dispose();
