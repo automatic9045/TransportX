@@ -5,11 +5,10 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D11;
-
 using TransportX.Mathematics;
 using TransportX.Physics;
 using TransportX.Rendering;
+using TransportX.Rendering.Backend;
 using TransportX.Rendering.Procedural;
 using TransportX.Spatial;
 
@@ -38,7 +37,7 @@ namespace TransportX.Extensions.Network.Elements
             Offset = offset;
         }
 
-        public TransformedModel? Build(ID3D11Device device, IPhysicsHost physicsHost, IPoseCurve curve, Pose pose, float sOffset)
+        public TransformedModel? Build(IGraphicsHost graphicsHost, IPhysicsHost physicsHost, IPoseCurve curve, Pose pose, float sOffset)
         {
             if (curve.Length < 1e-3f) return null;
 
@@ -52,7 +51,7 @@ namespace TransportX.Extensions.Network.Elements
                 samples.Add((curve.GetPose(localS), localS + sOffset));
             }
 
-            ModelResourceSet resource = CrossSection.Build(device, physicsHost.Simulation, samples, Offset, VIntervalScale, VOffset);
+            ModelResourceSet resource = CrossSection.Build(graphicsHost, physicsHost.Simulation, samples, Offset, VIntervalScale, VOffset);
             return StaticTransformedModel.CreateStaticOrNonCollision(physicsHost, resource, pose);
         }
     }

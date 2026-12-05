@@ -171,7 +171,7 @@ namespace TransportX.Worlds
         {
             if (0 < size.X && 0 < size.Y)
             {
-                GraphicsClient.Resize(GraphicsHost.Device, size.X, size.Y);
+                GraphicsClient.Resize(size.X, size.Y);
             }
         }
 

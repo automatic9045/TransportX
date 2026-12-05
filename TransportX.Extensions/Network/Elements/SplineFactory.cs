@@ -4,10 +4,9 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D11;
-
 using TransportX.Network;
 using TransportX.Physics;
+using TransportX.Rendering.Backend;
 using TransportX.Spatial;
 
 namespace TransportX.Extensions.Network.Elements
@@ -64,7 +63,7 @@ namespace TransportX.Extensions.Network.Elements
             };
         }
 
-        public List<SplineBase> Build(ID3D11Device device, IPhysicsHost physicsHost)
+        public List<SplineBase> Build(IGraphicsHost graphicsHost, IPhysicsHost physicsHost)
         {
             List<SplineBase> splines = [];
             NetworkPort? sourcePort = SourcePort;
@@ -188,7 +187,7 @@ namespace TransportX.Extensions.Network.Elements
                     Props[propIndex] = new SplineProp(nextModels, nextFrom, prop.Span, prop.Interval, nextCount);
                 }
 
-                spline.PutProps(device, physicsHost, props);
+                spline.PutProps(graphicsHost, physicsHost, props);
             }
 
             void ApplyExtrusions(SplineBase spline, float sOffset)
@@ -196,7 +195,7 @@ namespace TransportX.Extensions.Network.Elements
                 for (int i = 0; i < Extrusions.Count; i++)
                 {
                     SplineExtrusion extrusion = Extrusions[i];
-                    spline.PutExtrusion(device, physicsHost, extrusion, sOffset);
+                    spline.PutExtrusion(graphicsHost, physicsHost, extrusion, sOffset);
                 }
             }
         }

@@ -5,13 +5,12 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D11;
-
 using TransportX.Collections;
 using TransportX.Components;
 using TransportX.Mathematics;
 using TransportX.Network;
 using TransportX.Physics;
+using TransportX.Rendering.Backend;
 using TransportX.Spatial;
 
 namespace TransportX.Extensions.Network.Elements
@@ -47,7 +46,7 @@ namespace TransportX.Extensions.Network.Elements
             PathsKey.Add(path);
         }
 
-        public void AddProps(ID3D11Device device, IPhysicsHost physicsHost, IEnumerable<TransformedModelTemplate> props)
+        public void AddProps(IGraphicsHost graphicsHost, IPhysicsHost physicsHost, IEnumerable<TransformedModelTemplate> props)
         {
             Dictionary<ColliderMaterial, List<StaticTransformedModelTemplate>> templatesToMerge = [];
             foreach (TransformedModelTemplate template in props)
@@ -73,7 +72,7 @@ namespace TransportX.Extensions.Network.Elements
             foreach (List<StaticTransformedModelTemplate> mergeGroup in templatesToMerge.Values)
             {
                 MergedStaticTransformedModel mergedModel = MergedStaticTransformedModel.Create(physicsHost, mergeGroup);
-                mergedModel.Collider.CreateDebugModel(device);
+                mergedModel.Collider.CreateDebugModel(graphicsHost);
                 mergedModel.Collider.DebugModel.Color = DebugColors[DebugColorIndex++];
                 if (DebugColors.Count <= DebugColorIndex) DebugColorIndex = 0;
 
@@ -81,7 +80,7 @@ namespace TransportX.Extensions.Network.Elements
             }
         }
 
-        public void PutProps(ID3D11Device device, IPhysicsHost physicsHost, IPoseCurve curve, IEnumerable<SplineProp> props)
+        public void PutProps(IGraphicsHost graphicsHost, IPhysicsHost physicsHost, IPoseCurve curve, IEnumerable<SplineProp> props)
         {
             List<TransformedModelTemplate> placedModels = [];
             foreach (SplineProp prop in props)
@@ -90,19 +89,19 @@ namespace TransportX.Extensions.Network.Elements
                 placedModels.AddRange(templates);
             }
 
-            AddProps(device, physicsHost, placedModels);
+            AddProps(graphicsHost, physicsHost, placedModels);
         }
 
-        public void PutExtrusions(ID3D11Device device, IPhysicsHost physicsHost, IPoseCurve curve, IEnumerable<SplineExtrusion> extrusions, float sOffset = 0)
+        public void PutExtrusions(IGraphicsHost graphicsHost, IPhysicsHost physicsHost, IPoseCurve curve, IEnumerable<SplineExtrusion> extrusions, float sOffset = 0)
         {
             foreach (SplineExtrusion extrusion in extrusions)
             {
-                TransformedModel? model = extrusion.Build(device, physicsHost, curve, WorldPose.Pose, sOffset);
+                TransformedModel? model = extrusion.Build(graphicsHost, physicsHost, curve, WorldPose.Pose, sOffset);
                 if (model is null) continue;
 
                 if (model is CollidableTransformedModel collidable)
                 {
-                    collidable.Collider.CreateDebugModel(device);
+                    collidable.Collider.CreateDebugModel(graphicsHost);
                     collidable.Collider.DebugModel.Color = DebugColors[DebugColorIndex++];
                     if (DebugColorIndex == DebugColors.Count) DebugColorIndex = 0;
                 }

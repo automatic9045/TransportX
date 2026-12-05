@@ -85,11 +85,11 @@ namespace TransportX.Scripting.Worlds.Commands
                     models.AddRange(props);
                 }
             }
-            Junction.AddProps(World.GraphicsHost.Device, World.PhysicsHost, models);
+            Junction.AddProps(World.GraphicsHost, World.PhysicsHost, models);
 
             foreach (CurveFactoryCommandBase curve in curves)
             {
-                Junction.PutExtrusions(World.GraphicsHost.Device, World.PhysicsHost, curve.Curve, curve.Extrusions);
+                Junction.PutExtrusions(World.GraphicsHost, World.PhysicsHost, curve.Curve, curve.Extrusions);
             }
 
             IErrorCollector componentErrorCollector = IErrorCollector.Default();

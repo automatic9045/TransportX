@@ -65,8 +65,8 @@ namespace TransportX.Worlds
             };
             IDXGISwapChain1 swapChain = graphicsHost.DXGIFactory.CreateSwapChainForHwnd(graphicsHost.Device, hwnd, swapChainDesc, fullscreenDesc);
 
-            GraphicsClient graphicsClient = new(hwnd, swapChain);
-            graphicsClient.Resize(graphicsHost.Device, window.Size.X, window.Size.Y);
+            GraphicsClient graphicsClient = new(graphicsHost, hwnd, swapChain);
+            graphicsClient.Resize(window.Size.X, window.Size.Y);
 
             graphicsHost.Context.ClearRenderTargetView(graphicsClient.Surface?.RenderTarget, Colors.Black);
             graphicsClient.SwapChain!.Present(1, PresentFlags.None);

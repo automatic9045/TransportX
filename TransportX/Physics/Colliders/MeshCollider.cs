@@ -9,9 +9,9 @@ using BepuPhysics;
 using BepuPhysics.Collidables;
 using ColliderMesh = BepuPhysics.Collidables.Mesh;
 using Vortice.Direct3D;
-using Vortice.Direct3D11;
 
 using TransportX.Rendering;
+using TransportX.Rendering.Backend;
 
 namespace TransportX.Physics.Colliders
 {
@@ -30,7 +30,7 @@ namespace TransportX.Physics.Colliders
             return IsOpen ? Shape.ComputeOpenInertia(mass) : Shape.ComputeClosedInertia(mass);
         }
 
-        protected override IDebugModel CreateDebugModelCore(ID3D11Device device)
+        protected override IDebugModel CreateDebugModelCore(IGraphicsHost graphicsHost)
         {
             int triangleCount = Shape.Triangles.Length;
             Vertex[] vertices = new Vertex[triangleCount * 3];
@@ -58,7 +58,7 @@ namespace TransportX.Physics.Colliders
             }
 
             Material material = Rendering.Material.Default();
-            Rendering.Mesh mesh = Rendering.Mesh.Create(device, string.Empty, vertices, indices, material, PrimitiveTopology.LineList);
+            Rendering.Mesh mesh = Rendering.Mesh.Create(graphicsHost.Device, string.Empty, vertices, indices, material, PrimitiveTopology.LineList);
             return new WireframeDebugModel([mesh]);
         }
     }

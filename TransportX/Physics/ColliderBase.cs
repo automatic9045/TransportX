@@ -6,9 +6,9 @@ using System.Threading.Tasks;
 
 using BepuPhysics;
 using BepuPhysics.Collidables;
-using Vortice.Direct3D11;
 
 using TransportX.Rendering;
+using TransportX.Rendering.Backend;
 
 namespace TransportX.Physics
 {
@@ -45,12 +45,12 @@ namespace TransportX.Physics
             Simulation.Shapes.RemoveAndDispose(ShapeIndex, Simulation.BufferPool);
         }
 
-        public void CreateDebugModel(ID3D11Device device)
+        public void CreateDebugModel(IGraphicsHost graphicsHost)
         {
-            DebugModel ??= CreateDebugModelCore(device);
+            DebugModel ??= CreateDebugModelCore(graphicsHost);
         }
 
         public abstract BodyInertia ComputeInertia(float mass);
-        protected abstract IDebugModel CreateDebugModelCore(ID3D11Device device);
+        protected abstract IDebugModel CreateDebugModelCore(IGraphicsHost graphicsHost);
     }
 }

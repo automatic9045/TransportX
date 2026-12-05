@@ -6,23 +6,30 @@ using System.Threading.Tasks;
 
 using Vortice.Direct3D11;
 using Vortice.DXGI;
+using Vortice.Mathematics;
 
 namespace TransportX.Rendering.Backend
 {
     public class GraphicsClient : IGraphicsClient
     {
+        private readonly IGraphicsHost GraphicsHost;
+
         public nint Hwnd { get; }
         public IDXGISwapChain1 SwapChain { get; }
         public RenderSurface? Surface { get; private set; } = null;
 
-        public GraphicsClient(nint hwnd, IDXGISwapChain1 swapChain)
+        public GraphicsClient(IGraphicsHost graphicsHost, nint hwnd, IDXGISwapChain1 swapChain)
         {
+            GraphicsHost = graphicsHost;
             Hwnd = hwnd;
             SwapChain = swapChain;
         }
 
         public void Dispose()
         {
+            GraphicsHost.Context.ClearState();
+            GraphicsHost.Context.Flush();
+
             if (Surface is not null)
             {
                 Surface.Value.RenderTarget.Dispose();
@@ -31,7 +38,7 @@ namespace TransportX.Rendering.Backend
             SwapChain.Dispose();
         }
 
-        public void Resize(ID3D11Device device, int width, int height)
+        public void Resize(int width, int height)
         {
             if (Surface is not null)
             {
@@ -48,7 +55,7 @@ namespace TransportX.Rendering.Backend
                 Format = Format.R8G8B8A8_UNorm_SRgb,
                 ViewDimension = RenderTargetViewDimension.Texture2D,
             };
-            ID3D11RenderTargetView renderTarget = device.CreateRenderTargetView(backBuffer, renderTargetDesc);
+            ID3D11RenderTargetView renderTarget = GraphicsHost.Device.CreateRenderTargetView(backBuffer, renderTargetDesc);
 
             Texture2DDescription depthBufferDesc = new()
             {
@@ -63,7 +70,7 @@ namespace TransportX.Rendering.Backend
                 CPUAccessFlags = CpuAccessFlags.None,
                 MiscFlags = ResourceOptionFlags.None,
             };
-            using ID3D11Texture2D depthBuffer = device.CreateTexture2D(depthBufferDesc);
+            using ID3D11Texture2D depthBuffer = GraphicsHost.Device.CreateTexture2D(depthBufferDesc);
 
             DepthStencilViewDescription depthStencilDesc = new()
             {
@@ -71,7 +78,7 @@ namespace TransportX.Rendering.Backend
                 ViewDimension = DepthStencilViewDimension.Texture2D,
             };
             depthStencilDesc.Texture2D.MipSlice = 0;
-            ID3D11DepthStencilView depthStencil = device.CreateDepthStencilView(depthBuffer, depthStencilDesc);
+            ID3D11DepthStencilView depthStencil = GraphicsHost.Device.CreateDepthStencilView(depthBuffer, depthStencilDesc);
 
             Surface = new RenderSurface(renderTarget, depthStencil);
         }

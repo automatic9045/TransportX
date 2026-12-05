@@ -9,9 +9,9 @@ using BepuPhysics;
 using BepuPhysics.Collidables;
 using ColliderMesh = BepuPhysics.Collidables.Mesh;
 using BepuUtilities.Memory;
-using Vortice.Direct3D11;
 
 using TransportX.Physics;
+using TransportX.Rendering.Backend;
 
 namespace TransportX.Rendering.Procedural
 {
@@ -27,7 +27,7 @@ namespace TransportX.Rendering.Procedural
             Surfaces = [.. surfaces];
         }
 
-        public ModelResourceSet Build(ID3D11Device device, Simulation simulation,
+        public ModelResourceSet Build(IGraphicsHost graphicsHost, Simulation simulation,
             IReadOnlyList<(Pose Pose, float S)> pathSamples, Vector2 offset, float vIntervalScale = 1, float vOffset = 0)
         {
             if (pathSamples.Count < 2)
@@ -114,7 +114,7 @@ namespace TransportX.Rendering.Procedural
                     }
                 }
 
-                Mesh mesh = Mesh.Create(device, $"Surface_{i}", vertices, indices, surface.Material);
+                Mesh mesh = Mesh.Create(graphicsHost.Device, $"Surface_{i}", vertices, indices, surface.Material);
                 builtMeshes.Add(mesh);
                 materials.Add(surface.Material);
             }

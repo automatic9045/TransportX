@@ -38,7 +38,7 @@ namespace TransportX.Domains.Equipment.Cameras
             DepthTarget = depthTarget;
         }
 
-        public SceneCaptureCamera(ID3D11Device device, IWorldObject attachedTo, SizeI textureSize)
+        public SceneCaptureCamera(IGraphicsHost graphicsHost, IWorldObject attachedTo, SizeI textureSize)
         {
             AttachedTo = attachedTo;
 
@@ -55,7 +55,7 @@ namespace TransportX.Domains.Equipment.Cameras
                 CPUAccessFlags = CpuAccessFlags.None,
                 MiscFlags = ResourceOptionFlags.None,
             };
-            RenderTarget = new(device, renderDesc);
+            RenderTarget = new(graphicsHost.Device, renderDesc);
 
             Texture2DDescription depthDesc = new()
             {
@@ -70,7 +70,7 @@ namespace TransportX.Domains.Equipment.Cameras
                 CPUAccessFlags = CpuAccessFlags.None,
                 MiscFlags = ResourceOptionFlags.None,
             };
-            DepthTarget = new(device, depthDesc);
+            DepthTarget = new(graphicsHost.Device, depthDesc);
         }
 
         public void Dispose()

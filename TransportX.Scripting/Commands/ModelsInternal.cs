@@ -92,7 +92,7 @@ namespace TransportX.Scripting.Commands
 
                         if (model.Collider is not null)
                         {
-                            model.Collider.CreateDebugModel(GraphicsHost.Device);
+                            model.Collider.CreateDebugModel(GraphicsHost);
                             model.Collider.DebugModel.Color = new Vector4(1, 0, 0, 1);
                         }
 

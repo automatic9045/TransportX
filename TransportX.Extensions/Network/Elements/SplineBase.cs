@@ -5,12 +5,11 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D11;
-
 using TransportX.Mathematics;
 using TransportX.Network;
 using TransportX.Physics;
 using TransportX.Rendering;
+using TransportX.Rendering.Backend;
 using TransportX.Spatial;
 
 namespace TransportX.Extensions.Network.Elements
@@ -32,7 +31,7 @@ namespace TransportX.Extensions.Network.Elements
 
         public abstract Pose GetPose(float s);
 
-        public void PutProps(ID3D11Device device, IPhysicsHost physicsHost, IEnumerable<SplineProp> props)
+        public void PutProps(IGraphicsHost graphicsHost, IPhysicsHost physicsHost, IEnumerable<SplineProp> props)
         {
             Dictionary<ColliderMaterial, List<StaticTransformedModelTemplate>> modelsToMerge = [];
             foreach (SplineProp prop in props)
@@ -63,7 +62,7 @@ namespace TransportX.Extensions.Network.Elements
             {
                 MergedStaticTransformedModel mergedModel = MergedStaticTransformedModel.Create(physicsHost, models);
 
-                mergedModel.Collider.CreateDebugModel(device);
+                mergedModel.Collider.CreateDebugModel(graphicsHost);
                 mergedModel.Collider.DebugModel.Color = DebugColors[DebugColorIndex++];
                 if (DebugColorIndex == DebugColors.Count) DebugColorIndex = 0;
 
@@ -71,14 +70,14 @@ namespace TransportX.Extensions.Network.Elements
             }
         }
 
-        public void PutExtrusion(ID3D11Device device, IPhysicsHost physicsHost, SplineExtrusion extrusion, float sOffset)
+        public void PutExtrusion(IGraphicsHost graphicsHost, IPhysicsHost physicsHost, SplineExtrusion extrusion, float sOffset)
         {
-            TransformedModel? model = extrusion.Build(device, physicsHost, this, WorldPose.Pose, sOffset);
+            TransformedModel? model = extrusion.Build(graphicsHost, physicsHost, this, WorldPose.Pose, sOffset);
             if (model is null) return;
 
             if (model is CollidableTransformedModel collidable)
             {
-                collidable.Collider.CreateDebugModel(device);
+                collidable.Collider.CreateDebugModel(graphicsHost);
                 collidable.Collider.DebugModel.Color = DebugColors[DebugColorIndex++];
                 if (DebugColorIndex == DebugColors.Count) DebugColorIndex = 0;
             }

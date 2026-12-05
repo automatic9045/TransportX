@@ -126,7 +126,7 @@ namespace TransportX.Domains.Equipment.Scripting.Commands
 
             if (AttachedTo is null) return ReportAndCreateEmpty("カメラの基準位置が指定されていません。");
 
-            SceneCaptureCamera camera = new(Parent.GraphicsHost.Device, AttachedTo, TextureSizeValue)
+            SceneCaptureCamera camera = new(Parent.GraphicsHost, AttachedTo, TextureSizeValue)
             {
                 FieldOfView = FieldOfViewValue,
                 AspectRatio = AspectRatioValue,

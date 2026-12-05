@@ -7,9 +7,9 @@ using System.Threading.Tasks;
 
 using BepuPhysics;
 using BepuPhysics.Collidables;
-using Vortice.Direct3D11;
 
 using TransportX.Rendering;
+using TransportX.Rendering.Backend;
 
 namespace TransportX.Physics
 {
@@ -25,6 +25,6 @@ namespace TransportX.Physics
 
         BodyInertia ComputeInertia(float mass);
         [MemberNotNull(nameof(DebugModel))]
-        void CreateDebugModel(ID3D11Device device);
+        void CreateDebugModel(IGraphicsHost graphicsHost);
     }
 }

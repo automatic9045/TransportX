@@ -8,9 +8,9 @@ using System.Threading.Tasks;
 using BepuPhysics;
 using BepuPhysics.Collidables;
 using Vortice.Direct3D;
-using Vortice.Direct3D11;
 
 using TransportX.Rendering;
+using TransportX.Rendering.Backend;
 
 namespace TransportX.Physics.Colliders
 {
@@ -29,7 +29,7 @@ namespace TransportX.Physics.Colliders
             return Shape.ComputeInertia(mass);
         }
 
-        protected override IDebugModel CreateDebugModelCore(ID3D11Device device)
+        protected override IDebugModel CreateDebugModelCore(IGraphicsHost graphicsHost)
         {
             float radius = Shape.Radius;
             float angleStep = float.Pi * 2 / SegmentCount;
@@ -74,7 +74,7 @@ namespace TransportX.Physics.Colliders
             }
 
             Material material = Rendering.Material.Default();
-            Rendering.Mesh mesh = Rendering.Mesh.Create(device, string.Empty, vertices, indices, material, PrimitiveTopology.LineList);
+            Rendering.Mesh mesh = Rendering.Mesh.Create(graphicsHost.Device, string.Empty, vertices, indices, material, PrimitiveTopology.LineList);
             return new WireframeDebugModel([mesh]);
         }
     }
