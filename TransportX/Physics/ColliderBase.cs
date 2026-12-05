@@ -42,6 +42,7 @@ namespace TransportX.Physics
             if (IsDisposed) throw new InvalidOperationException();
             IsDisposed = true;
 
+            DebugModel?.Dispose();
             Simulation.Shapes.RemoveAndDispose(ShapeIndex, Simulation.BufferPool);
         }
 
