@@ -55,14 +55,40 @@ namespace TransportX.Rendering.Pipelines
             };
             ID3D11RasterizerState rasterizerState = device.CreateRasterizerState(rasterizerDesc);
 
+            BlendDescription blendDesc = new()
+            {
+                AlphaToCoverageEnable = false,
+                IndependentBlendEnable = false,
+            };
+            blendDesc.RenderTarget[0] = new RenderTargetBlendDescription()
+            {
+                BlendEnable = true,
+                SourceBlend = Blend.SourceAlpha,
+                DestinationBlend = Blend.InverseSourceAlpha,
+                BlendOperation = BlendOperation.Add,
+                SourceBlendAlpha = Blend.One,
+                DestinationBlendAlpha = Blend.Zero,
+                BlendOperationAlpha = BlendOperation.Add,
+                RenderTargetWriteMask = ColorWriteEnable.All,
+            };
+            ID3D11BlendState blendState = device.CreateBlendState(blendDesc);
+
+            DepthStencilDescription depthStencilDesc = new()
+            {
+                DepthEnable = false,
+                DepthWriteMask = DepthWriteMask.Zero,
+                StencilEnable = false,
+            };
+            ID3D11DepthStencilState depthStencilState = device.CreateDepthStencilState(depthStencilDesc);
+
             PipelineState = new GraphicsPipelineState()
             {
                 VertexShader = vertexShader,
                 PixelShader = pixelShader,
                 InputLayout = inputLayout,
                 RasterizerState = rasterizerState,
-                BlendState = null,
-                DepthStencilState = null,
+                BlendState = blendState,
+                DepthStencilState = depthStencilState,
                 PrimitiveTopology = PrimitiveTopology.TriangleList,
             };
         }
@@ -77,10 +103,8 @@ namespace TransportX.Rendering.Pipelines
         {
             ID3D11DeviceContext deviceContext = Resources.Context.DeviceContext;
 
-            deviceContext.OMSetRenderTargets(context.Surface.RenderTarget!, context.Surface.DepthStencil!);
+            deviceContext.OMSetRenderTargets(context.Surface.RenderTarget!, null);
             deviceContext.RSSetViewport(0, 0, context.ViewportSize.Width, context.ViewportSize.Height);
-
-            deviceContext.ClearDepthStencilView(context.Surface.DepthStencil!, DepthStencilClearFlags.Depth | DepthStencilClearFlags.Stencil, 1, 0);
 
             deviceContext.VSSetConstantBuffer(0, Resources.SceneBuffer);
             deviceContext.PSSetConstantBuffer(0, Resources.MaterialBuffer);
