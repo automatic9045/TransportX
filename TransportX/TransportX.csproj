@@ -13,6 +13,8 @@
   <ItemGroup>
     <EmbeddedResource Include="Rendering\Pipelines\Shaders\Brdf.dds" />
     <EmbeddedResource Include="Rendering\Pipelines\Shaders\DebugPS.hlsl" />
+    <EmbeddedResource Include="Rendering\Pipelines\Shaders\IBL\IrradianceCS.hlsl" />
+    <EmbeddedResource Include="Rendering\Pipelines\Shaders\IBL\PrefilterEnvCS.hlsl" />
     <EmbeddedResource Include="Rendering\Pipelines\Shaders\PostProcess\LuminanceHistogramCS.hlsl" />
     <EmbeddedResource Include="Rendering\Pipelines\Shaders\PostProcess\LuminanceAverageCS.hlsl" />
     <EmbeddedResource Include="Rendering\Pipelines\Shaders\PostProcess\FxaaPS.hlsl" />

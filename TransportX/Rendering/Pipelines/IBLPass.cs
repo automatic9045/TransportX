@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -20,6 +21,10 @@ namespace TransportX.Rendering.Pipelines
 {
     public class IBLPass : IRenderPass
     {
+        private const int EnvironmentResolution = 128;
+        private const int IrradianceResolution = 32;
+        private const int PrefilterMipLevels = 5;
+
         protected readonly RenderResourceSet Resources;
 
         protected readonly GraphicsPipelineState PipelineState;
@@ -27,6 +32,18 @@ namespace TransportX.Rendering.Pipelines
         protected readonly ID3D11SamplerState BrdfSamplerState;
         protected readonly RenderTextureArray CubeTexture;
         protected readonly ID3D11ShaderResourceView BrdfLutTexture;
+
+        private readonly ID3D11ComputeShader IrradianceShader;
+        private readonly ID3D11ComputeShader PrefilterEnvShader;
+        private readonly ID3D11Buffer PrefilterBuffer;
+
+        private readonly ID3D11Texture2D IrradianceTexture;
+        private readonly ID3D11ShaderResourceView IrradianceSRV;
+        private readonly ID3D11UnorderedAccessView IrradianceUAV;
+
+        private readonly ID3D11Texture2D PrefilteredTexture;
+        private readonly ID3D11ShaderResourceView PrefilteredSRV;
+        private readonly ID3D11UnorderedAccessView[] PrefilteredUAVs;
 
         protected readonly RenderQueue RenderQueue = new();
 
@@ -72,6 +89,21 @@ namespace TransportX.Rendering.Pipelines
                 PrimitiveTopology = PrimitiveTopology.TriangleList
             };
 
+            using Blob irradianceCSBlob = ShaderFactory.CompileFromResource("IBL.IrradianceCS.hlsl", "main", "CS", "cs_5_0");
+            IrradianceShader = device.CreateComputeShader(irradianceCSBlob);
+
+            using Blob prefilterEnvCSBlob = ShaderFactory.CompileFromResource("IBL.PrefilterEnvCS.hlsl", "main", "CS", "cs_5_0");
+            PrefilterEnvShader = device.CreateComputeShader(prefilterEnvCSBlob);
+
+            BufferDescription prefilterBufferDesc = new()
+            {
+                Usage = ResourceUsage.Default,
+                ByteWidth = (uint)PrefilterConstants.Size,
+                BindFlags = BindFlags.ConstantBuffer,
+                CPUAccessFlags = CpuAccessFlags.None,
+            };
+            PrefilterBuffer = device.CreateBuffer(prefilterBufferDesc);
+
 
             SamplerDescription textureSamplerDesc = new()
             {
@@ -100,8 +132,8 @@ namespace TransportX.Rendering.Pipelines
 
             Texture2DDescription cubeTextureDesc = new()
             {
-                Width = 128,
-                Height = 128,
+                Width = EnvironmentResolution,
+                Height = EnvironmentResolution,
                 MipLevels = 0,
                 ArraySize = 6,
                 Format = Format.R16G16B16A16_Float,
@@ -112,6 +144,82 @@ namespace TransportX.Rendering.Pipelines
                 MiscFlags = ResourceOptionFlags.TextureCube | ResourceOptionFlags.GenerateMips,
             };
             CubeTexture = new RenderTextureArray(device, cubeTextureDesc, 6);
+
+            Texture2DDescription irradianceDesc = new()
+            {
+                Width = IrradianceResolution,
+                Height = IrradianceResolution,
+                MipLevels = 1,
+                ArraySize = 6,
+                Format = Format.R16G16B16A16_Float,
+                SampleDescription = new SampleDescription(1, 0),
+                Usage = ResourceUsage.Default,
+                BindFlags = BindFlags.ShaderResource | BindFlags.UnorderedAccess,
+                CPUAccessFlags = CpuAccessFlags.None,
+                MiscFlags = ResourceOptionFlags.TextureCube,
+            };
+            IrradianceTexture = device.CreateTexture2D(irradianceDesc);
+            IrradianceSRV = device.CreateShaderResourceView(IrradianceTexture, new ShaderResourceViewDescription()
+            {
+                Format = irradianceDesc.Format,
+                ViewDimension = ShaderResourceViewDimension.TextureCube,
+                TextureCube = new TextureCubeShaderResourceView()
+                {
+                    MipLevels = 1,
+                    MostDetailedMip = 0,
+                },
+            });
+            IrradianceUAV = device.CreateUnorderedAccessView(IrradianceTexture, new UnorderedAccessViewDescription()
+            {
+                Format = irradianceDesc.Format,
+                ViewDimension = UnorderedAccessViewDimension.Texture2DArray,
+                Texture2DArray = new Texture2DArrayUnorderedAccessView()
+                {
+                    MipSlice = 0,
+                    FirstArraySlice = 0,
+                    ArraySize = 6,
+                },
+            });
+
+            Texture2DDescription prefilteredDesc = new()
+            {
+                Width = EnvironmentResolution,
+                Height = EnvironmentResolution,
+                MipLevels = PrefilterMipLevels,
+                ArraySize = 6,
+                Format = Format.R16G16B16A16_Float,
+                SampleDescription = new SampleDescription(1, 0),
+                Usage = ResourceUsage.Default,
+                BindFlags = BindFlags.ShaderResource | BindFlags.UnorderedAccess,
+                CPUAccessFlags = CpuAccessFlags.None,
+                MiscFlags = ResourceOptionFlags.TextureCube,
+            };
+            PrefilteredTexture = device.CreateTexture2D(prefilteredDesc);
+            PrefilteredSRV = device.CreateShaderResourceView(PrefilteredTexture, new ShaderResourceViewDescription()
+            {
+                Format = prefilteredDesc.Format,
+                ViewDimension = ShaderResourceViewDimension.TextureCube,
+                TextureCube = new TextureCubeShaderResourceView()
+                {
+                    MipLevels = PrefilterMipLevels,
+                    MostDetailedMip = 0,
+                },
+            });
+            PrefilteredUAVs = new ID3D11UnorderedAccessView[PrefilterMipLevels];
+            for (int mip = 0; mip < PrefilterMipLevels; mip++)
+            {
+                PrefilteredUAVs[mip] = device.CreateUnorderedAccessView(PrefilteredTexture, new UnorderedAccessViewDescription()
+                {
+                    Format = prefilteredDesc.Format,
+                    ViewDimension = UnorderedAccessViewDimension.Texture2DArray,
+                    Texture2DArray = new Texture2DArrayUnorderedAccessView()
+                    {
+                        MipSlice = (uint)mip,
+                        FirstArraySlice = 0,
+                        ArraySize = 6,
+                    },
+                });
+            }
 
             using Stream brdfLutStream = ShaderFactory.GetShaderStream("Brdf.dds")!;
             byte[] brdfLutData = new byte[brdfLutStream.Length];
@@ -127,6 +235,23 @@ namespace TransportX.Rendering.Pipelines
             BrdfSamplerState.Dispose();
             CubeTexture.Dispose();
             BrdfLutTexture.Dispose();
+
+            IrradianceShader.Dispose();
+            PrefilterEnvShader.Dispose();
+            PrefilterBuffer.Dispose();
+
+            IrradianceUAV.Dispose();
+            IrradianceSRV.Dispose();
+            IrradianceTexture.Dispose();
+
+            for (int i = 0; i < PrefilteredUAVs.Length; i++) PrefilteredUAVs[i].Dispose();
+            PrefilteredSRV.Dispose();
+            PrefilteredTexture.Dispose();
+        }
+
+        public void Invalidate()
+        {
+            IsGenerated = false;
         }
 
         public void Execute(in RenderPassContext context, WorldBase world)
@@ -143,14 +268,16 @@ namespace TransportX.Rendering.Pipelines
             ID3D11DeviceContext deviceContext = Resources.Context.DeviceContext;
 
             Viewport originalViewport = deviceContext.RSGetViewport();
-            deviceContext.RSSetViewport(0, 0, 128, 128);
+            deviceContext.RSSetViewport(0, 0, EnvironmentResolution, EnvironmentResolution);
             deviceContext.PSSetSampler(1, BrdfSamplerState);
+            deviceContext.PSSetShaderResource(10, null!);
+            deviceContext.PSSetShaderResource(13, null!);
 
             Resources.Context.ApplyState(PipelineState);
 
             EnvironmentConstants envConstants = new()
             {
-                IBLIntensity = world.DefaultEnvironment.IBL.Intensity,
+                IBLIntensity = 0,
                 IBLSaturation = world.DefaultEnvironment.IBL.Saturation,
             };
             deviceContext.UpdateSubresource(envConstants, Resources.EnvironmentBuffer);
@@ -196,9 +323,9 @@ namespace TransportX.Rendering.Pipelines
                     LightColor = world.DirectionalLight.Color.ToLinear(),
                     LightDirection = world.DirectionalLight.Direction,
                     LightIntensity = world.DirectionalLight.Intensity * 0.001f,
-                    PassFlags = (uint)RenderPassFlags.None,
+                    PassFlags = (uint)RenderPassFlags.DisableShadows,
                     OutputMode = (uint)RenderPassOutputMode.Forward,
-                    ViewportSizeInverse = new Vector2(1f / viewportSize.Width, 1f / viewportSize.Height),
+                    ViewportSizeInverse = new Vector2(1 / float.Max(1, viewportSize.Width), 1 / float.Max(1, viewportSize.Height)),
                 };
                 deviceContext.UpdateSubresource(sceneConstants, Resources.SceneBuffer);
 
@@ -235,7 +362,38 @@ namespace TransportX.Rendering.Pipelines
                 RenderQueue.Clear();
             }
 
+            deviceContext.OMSetRenderTargets((ID3D11RenderTargetView)null!, null);
             deviceContext.GenerateMips(CubeTexture.ShaderResourceView);
+
+            // Diffuse Irradiance CubeMap
+            deviceContext.CSSetShader(IrradianceShader);
+            deviceContext.CSSetShaderResource(0, CubeTexture.ShaderResourceView);
+            deviceContext.CSSetSampler(0, BrdfSamplerState);
+            deviceContext.CSSetUnorderedAccessView(0, IrradianceUAV);
+            deviceContext.Dispatch(IrradianceResolution / 8, IrradianceResolution / 8, 6);
+
+            // Specular Prefiltered CubeMap
+            deviceContext.CSSetShader(PrefilterEnvShader);
+            deviceContext.CSSetConstantBuffer(0, PrefilterBuffer);
+            for (int mip = 0; mip < PrefilterMipLevels; mip++)
+            {
+                uint mipSize = (uint)(EnvironmentResolution >> mip);
+                PrefilterConstants prefilterConstants = new()
+                {
+                    Roughness = (float)mip / (PrefilterMipLevels - 1),
+                    SourceResolution = EnvironmentResolution,
+                };
+                deviceContext.UpdateSubresource(prefilterConstants, PrefilterBuffer);
+                deviceContext.CSSetUnorderedAccessView(0, PrefilteredUAVs[mip]);
+
+                uint groups = (mipSize + 7) / 8;
+                deviceContext.Dispatch(groups, groups, 6);
+            }
+
+            deviceContext.CSSetUnorderedAccessView(0, null!);
+            deviceContext.CSSetShaderResource(0, null!);
+            deviceContext.CSSetConstantBuffer(0, null!);
+            deviceContext.CSSetShader(null!);
 
             IsGenerated = true;
             deviceContext.RSSetViewport(originalViewport);
@@ -247,8 +405,20 @@ namespace TransportX.Rendering.Pipelines
 
             deviceContext.PSSetSampler(1, BrdfSamplerState);
 
-            deviceContext.PSSetShaderResource(10, CubeTexture.ShaderResourceView);
+            deviceContext.PSSetShaderResource(10, PrefilteredSRV);
             deviceContext.PSSetShaderResource(11, BrdfLutTexture);
+            deviceContext.PSSetShaderResource(13, IrradianceSRV);
+        }
+
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PrefilterConstants
+        {
+            internal static readonly int Size = Marshal.SizeOf<PrefilterConstants>();
+
+            public float Roughness;
+            public float SourceResolution;
+            public Vector2 Padding;
         }
     }
 }

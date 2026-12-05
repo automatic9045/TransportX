@@ -7,6 +7,7 @@ TextureCube EnvironmentIBLTexture : register(t10);
 Texture2D BrdfLutTexture : register(t11);
 
 Texture2DArray ShadowMapTexture : register(t12);
+TextureCube IrradianceIBLTexture : register(t13);
 
 SamplerState TextureSampler : register(s0);
 SamplerState BrdfSampler : register(s1);
@@ -340,7 +341,7 @@ PS_OUT main(PS_IN input)
     float3 specularRatio = f;
     float3 diffuseRatio = (float3(1.0, 1.0, 1.0) - specularRatio) * (1.0 - metallic);
 
-    float shadow = 1.0f;
+    float shadow = 1.0;
     if ((PassFlags & PASSFLAGS_DISABLESHADOWS) == 0)
     {
         shadow = CalculateShadow(input.WorldPosition, geometricNormal, LightDirection, input.ViewDepth, input.Position.xy);
@@ -350,15 +351,15 @@ PS_OUT main(PS_IN input)
 
     float3 diffuseIBLRatio = (1.0 - FresnelSchlickRoughness(nDotV, baseReflectivity, roughness)) * (1.0 - metallic);
 
-    static const float MAX_MIP_LEVEL = 7.0;
+    static const float MAX_PREFILTER_MIP_LEVEL = 4.0;
     static const float3 LUMINANCE_COEFFICIENTS = float3(0.2126, 0.7152, 0.0722);
 
-    float3 irradiance = EnvironmentIBLTexture.SampleLevel(TextureSampler, normal, MAX_MIP_LEVEL).rgb;
+    float3 irradiance = IrradianceIBLTexture.SampleLevel(TextureSampler, normal, 0.0).rgb;
     float3 grayIrradiance = dot(irradiance, LUMINANCE_COEFFICIENTS);
     irradiance = lerp(grayIrradiance, irradiance, IBLSaturation);
     float3 diffuseIBL = irradiance * baseColor.rgb;
 
-    float3 prefilteredColor = EnvironmentIBLTexture.SampleLevel(TextureSampler, r, roughness * MAX_MIP_LEVEL).rgb;
+    float3 prefilteredColor = EnvironmentIBLTexture.SampleLevel(TextureSampler, r, roughness * MAX_PREFILTER_MIP_LEVEL).rgb;
     float3 grayPrefiltered = dot(prefilteredColor, LUMINANCE_COEFFICIENTS);
     prefilteredColor = lerp(grayPrefiltered, prefilteredColor, IBLSaturation);
 
