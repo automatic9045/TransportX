@@ -17,6 +17,13 @@ float RgbToLuma(float3 rgb)
     return dot(rgb, float3(0.299, 0.587, 0.114));
 }
 
+float3 SrgbToLinear(float3 srgb)
+{
+    float3 low = srgb / 12.92;
+    float3 high = pow(max((srgb + 0.055) / 1.055, 0.0), 2.4);
+    return (srgb <= 0.04045) ? low : high;
+}
+
 float4 main(PSInput input) : SV_Target
 {
     uint width, height;
@@ -37,7 +44,7 @@ float4 main(PSInput input) : SV_Target
 
     if (lumaRange < max(FXAA_EDGE_THRESHOLD_MIN, lumaMax * FXAA_EDGE_THRESHOLD_MAX))
     {
-        return float4(colorCenter, 1.0);
+        return float4(SrgbToLinear(colorCenter), 1.0);
     }
 
     float lumaDownLeft = RgbToLuma(SourceTexture.SampleLevel(LinearSampler, input.UV + float2(-1.0, 1.0) * inverseScreenSize, 0).rgb);
@@ -57,8 +64,8 @@ float4 main(PSInput input) : SV_Target
 
     float stepLength = isHorizontal ? inverseScreenSize.y : inverseScreenSize.x;
 
-    float luma1 = isHorizontal ? lumaDown : lumaLeft;
-    float luma2 = isHorizontal ? lumaUp : lumaRight;
+    float luma1 = isHorizontal ? lumaUp : lumaLeft;
+    float luma2 = isHorizontal ? lumaDown : lumaRight;
     float gradient1 = abs(luma1 - lumaCenter);
     float gradient2 = abs(luma2 - lumaCenter);
 
@@ -135,5 +142,5 @@ float4 main(PSInput input) : SV_Target
 
     float3 finalColor = SourceTexture.SampleLevel(LinearSampler, finalUv, 0).rgb;
 
-    return float4(finalColor, 1.0);
+    return float4(SrgbToLinear(finalColor), 1.0);
 }

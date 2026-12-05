@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
+using Vortice.Direct3D;
 using Vortice.Direct3D11;
 using Vortice.DXGI;
 using Vortice.Mathematics;
@@ -110,9 +111,24 @@ namespace TransportX.Rendering.Pipelines
             {
                 Width = (uint)size.Width,
                 Height = (uint)size.Height,
-                Format = Format.R8G8B8A8_UNorm,
+                Format = Format.R8G8B8A8_Typeless,
             };
-            LdrBuffer = new RenderTexture(Context.Device, desc);
+            RenderTargetViewDescription ldrRtvDesc = new()
+            {
+                Format = Format.R8G8B8A8_UNorm_SRgb,
+                ViewDimension = RenderTargetViewDimension.Texture2D,
+            };
+            ShaderResourceViewDescription ldrSrvDesc = new()
+            {
+                Format = Format.R8G8B8A8_UNorm,
+                ViewDimension = ShaderResourceViewDimension.Texture2D,
+                Texture2D = new Texture2DShaderResourceView()
+                {
+                    MipLevels = 1,
+                    MostDetailedMip = 0,
+                },
+            };
+            LdrBuffer = new RenderTexture(Context.Device, desc, ldrRtvDesc, ldrSrvDesc);
         }
 
         public void Dispose()

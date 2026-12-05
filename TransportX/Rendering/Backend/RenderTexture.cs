@@ -24,6 +24,15 @@ namespace TransportX.Rendering.Backend
             ShaderResourceView = device.CreateShaderResourceView(Texture);
         }
 
+        public RenderTexture(ID3D11Device device,
+            Texture2DDescription textureDesc, RenderTargetViewDescription renderTargetViewDesc, ShaderResourceViewDescription shaderResourceViewDesc)
+        {
+            Size = new SizeI((int)textureDesc.Width, (int)textureDesc.Height);
+            Texture = device.CreateTexture2D(textureDesc);
+            RenderTargetView = device.CreateRenderTargetView(Texture, renderTargetViewDesc);
+            ShaderResourceView = device.CreateShaderResourceView(Texture, shaderResourceViewDesc);
+        }
+
         public void Dispose()
         {
             ShaderResourceView.Dispose();
