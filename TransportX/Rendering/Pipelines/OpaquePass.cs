@@ -33,10 +33,10 @@ namespace TransportX.Rendering.Pipelines
             Resources = resources;
 
 
-            Blob vsBlob = ShaderFactory.CompileFromResource("VS.hlsl", "main", "VS", "vs_5_0");
+            using Blob vsBlob = ShaderFactory.CompileFromResource("VS.hlsl", "main", "VS", "vs_5_0");
             ID3D11VertexShader vertexShader = Resources.Context.DeviceContext.Device.CreateVertexShader(vsBlob);
 
-            Blob psBlob = ShaderFactory.CompileFromResource("PS.hlsl", "main", "PS", "ps_5_0");
+            using Blob psBlob = ShaderFactory.CompileFromResource("PS.hlsl", "main", "PS", "ps_5_0");
             ID3D11PixelShader pixelShader = Resources.Context.DeviceContext.Device.CreatePixelShader(psBlob);
 
             ID3D11InputLayout inputLayout = Resources.Context.DeviceContext.Device.CreateInputLayout(IRenderer.DefaultInputElements.ToArray(), vsBlob);
@@ -113,6 +113,7 @@ namespace TransportX.Rendering.Pipelines
         public void Dispose()
         {
             RenderQueue.Dispose();
+            ReflectPipelineState.RasterizerState?.Dispose();
             PipelineState.Dispose();
             SamplerState.Dispose();
         }

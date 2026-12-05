@@ -77,7 +77,7 @@ namespace TransportX.Rendering.Pipelines
             DXResources.Add(BlurBuffer);
 
 
-            Blob vsBlob = ShaderFactory.CompileFromResource("PostProcess.VS.hlsl", "main", "VS", "vs_5_0");
+            using Blob vsBlob = ShaderFactory.CompileFromResource("PostProcess.VS.hlsl", "main", "VS", "vs_5_0");
             ID3D11VertexShader vertexShader = device.CreateVertexShader(vsBlob);
             DXResources.Add(vertexShader);
 

@@ -38,10 +38,10 @@ namespace TransportX.Rendering.Pipelines
             ID3D11Device device = Resources.Context.DeviceContext.Device;
 
 
-            Blob vsBlob = ShaderFactory.CompileFromResource("VS.hlsl", "main", "VS", "vs_5_0");
+            using Blob vsBlob = ShaderFactory.CompileFromResource("VS.hlsl", "main", "VS", "vs_5_0");
             ID3D11VertexShader vertexShader = device.CreateVertexShader(vsBlob);
 
-            Blob psBlob = ShaderFactory.CompileFromResource("PS.hlsl", "main", "PS", "ps_5_0");
+            using Blob psBlob = ShaderFactory.CompileFromResource("PS.hlsl", "main", "PS", "ps_5_0");
             ID3D11PixelShader pixelShader = device.CreatePixelShader(psBlob);
 
             ID3D11InputLayout inputLayout = device.CreateInputLayout(IRenderer.DefaultInputElements.ToArray(), vsBlob);

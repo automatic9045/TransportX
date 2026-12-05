@@ -30,16 +30,19 @@ namespace TransportX.Rendering.Pipelines
             string source = sr.ReadToEnd();
 
             Result result = Compiler.Compile(source, entryPoint, sourceName, profile, out Blob? blob, out Blob? errorBlob);
-            if (result.Failure)
+            using (errorBlob)
             {
-                if (errorBlob is null)
+                if (result.Failure)
                 {
-                    throw new Exception(result.Description);
-                }
-                else
-                {
-                    string errorMessage = Marshal.PtrToStringAnsi(errorBlob.BufferPointer)!;
-                    throw new Exception(errorMessage);
+                    if (errorBlob is null)
+                    {
+                        throw new Exception(result.Description);
+                    }
+                    else
+                    {
+                        string errorMessage = Marshal.PtrToStringAnsi(errorBlob.BufferPointer)!;
+                        throw new Exception(errorMessage);
+                    }
                 }
             }
 
