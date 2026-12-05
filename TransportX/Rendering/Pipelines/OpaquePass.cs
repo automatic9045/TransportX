@@ -159,10 +159,19 @@ namespace TransportX.Rendering.Pipelines
 
             Resources.Context.ApplyState(context.Flags.HasFlag(RenderPassFlags.Reflect) ? ReflectPipelineState : PipelineState);
 
+            RenderBackground(context, world);
+            Resources.Context.DeviceContext.ClearDepthStencilView(context.Surface.DepthStencil, DepthStencilClearFlags.Depth | DepthStencilClearFlags.Stencil, 1, 0);
+            RenderScene(context, world, viewProjection);
+        }
+
+        private void RenderBackground(in RenderPassContext context, WorldBase world)
+        {
             RenderQueue.SubmitBackground(Resources.Context.DeviceContext, context.ViewContext, world.BackgroundModels, context.Purpose);
             Flush();
-            Resources.Context.DeviceContext.ClearDepthStencilView(context.Surface.DepthStencil, DepthStencilClearFlags.Depth | DepthStencilClearFlags.Stencil, 1, 0);
+        }
 
+        private void RenderScene(in RenderPassContext context, WorldBase world, in Matrix4x4 viewProjection)
+        {
             Matrix4x4 cullingViewProjection = viewProjection;
             if (context.Flags.HasFlag(RenderPassFlags.Reflect)) cullingViewProjection *= Matrix4x4.CreateScale(-1, 1, 1);
             FrustumCullingVolume culler = new(new BoundingFrustum(cullingViewProjection));
@@ -170,18 +179,17 @@ namespace TransportX.Rendering.Pipelines
             RenderQueue.SubmitChunks(Resources.Context.DeviceContext, context.ViewContext, culler, world.Chunks, RenderLayer.Normal, context.Purpose, context.Options.DrawChunkCount);
             RenderQueue.SubmitBodies(Resources.Context.DeviceContext, context.ViewContext, culler, world.Bodies, RenderLayer.Normal, context.Purpose);
             Flush();
+        }
 
-
-            void Flush()
+        private void Flush()
+        {
+            RenderQueue.Render(new DrawContext()
             {
-                RenderQueue.Render(new DrawContext()
-                {
-                    DeviceContext = Resources.Context.DeviceContext,
-                    InstanceBuffer = Resources.InstanceBuffer,
-                    MaterialBuffer = Resources.MaterialBuffer,
-                });
-                RenderQueue.Clear();
-            }
+                DeviceContext = Resources.Context.DeviceContext,
+                InstanceBuffer = Resources.InstanceBuffer,
+                MaterialBuffer = Resources.MaterialBuffer,
+            });
+            RenderQueue.Clear();
         }
 
         [MemberNotNull(nameof(SamplerDesc), nameof(SamplerState))]
