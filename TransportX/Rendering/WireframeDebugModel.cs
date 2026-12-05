@@ -13,14 +13,6 @@ namespace TransportX.Rendering
 {
     public class WireframeDebugModel : IDebugModel
     {
-        private static ID3D11Device? TargetDevice = null;
-        private static int ReferenceCount = 0;
-
-        protected static ID3D11DepthStencilState? DepthState = null;
-        protected static ID3D11BlendState? AlphaBlendState = null;
-        protected static ID3D11RasterizerState? RasterizerState = null;
-
-
         protected readonly IReadOnlyList<IMesh> Meshes;
 
         public BoundingBox BoundingBox { get; }
@@ -48,7 +40,6 @@ namespace TransportX.Rendering
 
         public WireframeDebugModel(IReadOnlyList<IMesh> meshes)
         {
-            ReferenceCount++;
             Meshes = meshes;
 
             BoundingBox boundingBox = Meshes.Count == 0 ? default : Meshes[0].BoundingBox;
@@ -88,20 +79,6 @@ namespace TransportX.Rendering
         public virtual void Dispose()
         {
             foreach (IMesh mesh in Meshes) mesh.Dispose();
-
-            ReferenceCount--;
-            if (ReferenceCount == 0)
-            {
-                TargetDevice = null;
-
-                DepthState?.Dispose();
-                AlphaBlendState?.Dispose();
-                RasterizerState?.Dispose();
-
-                DepthState = null;
-                AlphaBlendState = null;
-                RasterizerState = null;
-            }
         }
 
         public virtual void Submit(IInstanceCollector collector, in Matrix4x4 world)
@@ -111,63 +88,7 @@ namespace TransportX.Rendering
 
         public virtual void Draw(in InstancedDrawContext context)
         {
-            if (TargetDevice != context.DrawContext.DeviceContext.Device)
-            {
-                DepthState?.Dispose();
-                AlphaBlendState?.Dispose();
-                RasterizerState?.Dispose();
-
-                TargetDevice = context.DrawContext.DeviceContext.Device;
-
-                DepthStencilDescription dDesc = new()
-                {
-                    DepthEnable = true,
-                    DepthWriteMask = DepthWriteMask.All,
-                    DepthFunc = ComparisonFunction.LessEqual,
-                    StencilEnable = false,
-                };
-                DepthState = context.DrawContext.DeviceContext.Device.CreateDepthStencilState(dDesc);
-
-                BlendDescription bDesc = new();
-                bDesc.RenderTarget[0] = new RenderTargetBlendDescription()
-                {
-                    BlendEnable = true,
-                    SourceBlend = Blend.SourceAlpha,
-                    DestinationBlend = Blend.InverseSourceAlpha,
-                    BlendOperation = BlendOperation.Add,
-                    SourceBlendAlpha = Blend.One,
-                    DestinationBlendAlpha = Blend.Zero,
-                    BlendOperationAlpha = BlendOperation.Add,
-                    RenderTargetWriteMask = ColorWriteEnable.All,
-                };
-                AlphaBlendState = context.DrawContext.DeviceContext.Device.CreateBlendState(bDesc);
-
-                RasterizerDescription rsDesc = new()
-                {
-                    CullMode = CullMode.None,
-                    FillMode = FillMode.Wireframe,
-                    DepthClipEnable = true,
-                };
-                RasterizerState = context.DrawContext.DeviceContext.Device.CreateRasterizerState(rsDesc);
-            }
-
-            context.DrawContext.DeviceContext.OMGetDepthStencilState(out ID3D11DepthStencilState? oldDState, out uint oldRef);
-            ID3D11BlendState? oldBState = context.DrawContext.DeviceContext.OMGetBlendState(out Color4 oldBFactor, out uint oldBMask);
-            ID3D11RasterizerState? oldRSState = context.DrawContext.DeviceContext.RSGetState();
-
-            context.DrawContext.DeviceContext.OMSetDepthStencilState(DepthState);
-            context.DrawContext.DeviceContext.OMSetBlendState(AlphaBlendState);
-            context.DrawContext.DeviceContext.RSSetState(RasterizerState);
-
             foreach (IMesh mesh in Meshes) mesh.Draw(context);
-
-            context.DrawContext.DeviceContext.OMSetDepthStencilState(oldDState, oldRef);
-            context.DrawContext.DeviceContext.OMSetBlendState(oldBState, oldBFactor, oldBMask);
-            context.DrawContext.DeviceContext.RSSetState(oldRSState);
-
-            oldDState?.Dispose();
-            oldBState?.Dispose();
-            oldRSState?.Dispose();
         }
     }
 }

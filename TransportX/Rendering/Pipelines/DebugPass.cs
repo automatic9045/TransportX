@@ -43,11 +43,11 @@ namespace TransportX.Rendering.Pipelines
             RasterizerDescription rasterizerDesc = new()
             {
                 AntialiasedLineEnable = false,
-                CullMode = CullMode.Back,
+                CullMode = CullMode.None,
                 DepthBias = 0,
                 DepthBiasClamp = 0,
                 DepthClipEnable = true,
-                FillMode = FillMode.Solid,
+                FillMode = FillMode.Wireframe,
                 FrontCounterClockwise = false,
                 MultisampleEnable = false,
                 ScissorEnable = false,
@@ -89,7 +89,7 @@ namespace TransportX.Rendering.Pipelines
                 RasterizerState = rasterizerState,
                 BlendState = blendState,
                 DepthStencilState = depthStencilState,
-                PrimitiveTopology = PrimitiveTopology.TriangleList,
+                PrimitiveTopology = PrimitiveTopology.LineList,
             };
         }
 
