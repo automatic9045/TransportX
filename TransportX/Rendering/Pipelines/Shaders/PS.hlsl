@@ -363,9 +363,8 @@ PS_OUT main(PS_IN input)
     float3 grayPrefiltered = dot(prefilteredColor, LUMINANCE_COEFFICIENTS);
     prefilteredColor = lerp(grayPrefiltered, prefilteredColor, IBLSaturation);
 
-    float2 envBRDF = BrdfLutTexture.Sample(BrdfSampler, float2(nDotV, roughness)).rg;
+    float2 envBRDF = BrdfLutTexture.Sample(BrdfSampler, float2(nDotV, saturate(1.0 - roughness))).rg;
     float3 specularIBL = prefilteredColor * (baseReflectivity * envBRDF.x + envBRDF.y);
-    specularIBL *= pow(saturate(1.0 - roughness * 0.625), 2.0);
 
     float3 ambient = (diffuseIBLRatio * diffuseIBL + specularIBL) * occlusion * IBLIntensity;
     float3 ambientPlusEmissive = ambient + emissive;
