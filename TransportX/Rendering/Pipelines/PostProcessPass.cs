@@ -84,24 +84,24 @@ namespace TransportX.Rendering.Pipelines
             ID3D11VertexShader vertexShader = device.CreateVertexShader(vsBlob);
             DXResources.Add(vertexShader);
 
-            BlendDescription additiveBlendDesc = new()
+            BlendDescription upsampleBlendDesc = new()
             {
                 AlphaToCoverageEnable = false,
                 IndependentBlendEnable = false,
             };
-            additiveBlendDesc.RenderTarget[0] = new RenderTargetBlendDescription()
+            upsampleBlendDesc.RenderTarget[0] = new RenderTargetBlendDescription()
             {
                 BlendEnable = true,
-                SourceBlend = Blend.One,
-                DestinationBlend = Blend.One,
+                SourceBlend = Blend.BlendFactor,
+                DestinationBlend = Blend.InverseBlendFactor,
                 BlendOperation = BlendOperation.Add,
                 SourceBlendAlpha = Blend.One,
-                DestinationBlendAlpha = Blend.One,
+                DestinationBlendAlpha = Blend.Zero,
                 BlendOperationAlpha = BlendOperation.Add,
                 RenderTargetWriteMask = ColorWriteEnable.All,
             };
-            ID3D11BlendState additiveBlendState = device.CreateBlendState(additiveBlendDesc);
-            DXResources.Add(additiveBlendState);
+            ID3D11BlendState upsampleBlendState = device.CreateBlendState(upsampleBlendDesc);
+            DXResources.Add(upsampleBlendState);
 
             BlendDescription opaqueBlendDesc = new();
             opaqueBlendDesc.RenderTarget[0] = new RenderTargetBlendDescription()
@@ -195,7 +195,8 @@ namespace TransportX.Rendering.Pipelines
             UpsampleState = baseState with
             {
                 PixelShader = upsamplePixelShader,
-                BlendState = additiveBlendState,
+                BlendState = upsampleBlendState,
+                BlendFactor = new Color4(0.5f, 0.5f, 0.5f, 1),
             };
         }
 
@@ -369,6 +370,7 @@ namespace TransportX.Rendering.Pipelines
                 {
                     TexelSize = new Vector2(1f / Buffer.BloomMips[i].Size.Width, 1f / Buffer.BloomMips[i].Size.Height),
                     BloomScatter = 1,
+                    IsFirstPass = i == 0 ? 1u : 0u,
                 };
                 deviceContext.UpdateSubresource(blur, BlurBuffer);
 
@@ -436,7 +438,7 @@ namespace TransportX.Rendering.Pipelines
 
             public Vector2 TexelSize;
             public float BloomScatter;
-            public float Padding;
+            public uint IsFirstPass;
 
             public BlurConstants()
             {
