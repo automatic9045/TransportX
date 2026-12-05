@@ -23,7 +23,7 @@ struct VS_OUT
 
     float3 WorldPosition : WORLDPOS;
     float3 Normal : NORMAL;
-    float3 Tangent : TANGENT;
+    float4 Tangent : TANGENT;
     float2 UV : TEXCOORD0;
     float ViewDepth : TEXCOORD1;
 };
@@ -47,7 +47,8 @@ VS_OUT main(VS_IN input)
     normalMatrix *= (determinant < 0.0) ? -1.0 : 1.0;
 
     output.Normal = normalize(mul(input.Normal.xyz, normalMatrix));
-    output.Tangent = normalize(mul(input.Tangent.xyz, world3x3));
+    float tangentSign = (determinant < 0.0) ? -input.Tangent.w : input.Tangent.w;
+    output.Tangent = float4(normalize(mul(input.Tangent.xyz, world3x3)), tangentSign);
 
     output.Color = input.Color;
     output.UV = input.UV;

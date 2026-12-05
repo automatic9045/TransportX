@@ -66,7 +66,7 @@ struct PS_IN
 
     float3 WorldPosition : WORLDPOS;
     float3 Normal : NORMAL;
-    float3 Tangent : TANGENT;
+    float4 Tangent : TANGENT;
     float2 UV : TEXCOORD0;
     float ViewDepth : TEXCOORD1;
 };
@@ -290,10 +290,10 @@ PS_OUT main(PS_IN input)
         float2 uv = GetTextureUV(input, NormalTextureMode);
         float3 tangentNormal = NormalTexture.Sample(TextureSampler, uv).xyz * 2.0 - 1.0;
 
-        float3 tangent = normalize(input.Tangent);
+        float3 tangent = normalize(input.Tangent.xyz);
         tangent = normalize(tangent - dot(tangent, normal) * normal);
 
-        float3 binormal = cross(normal, tangent);
+        float3 binormal = cross(normal, tangent) * input.Tangent.w;
 
         float3x3 tbn = float3x3(tangent, binormal, normal);
         normal = normalize(mul(tangentNormal, tbn));

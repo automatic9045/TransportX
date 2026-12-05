@@ -215,30 +215,38 @@ namespace TransportX.Rendering.Importing
                     }
 
 
-                    Vector3[]? tangents = null;
+                    Vector4[]? tangents = null;
                     if (isForVisual)
                     {
                         if (primitive.VertexAccessors.TryGetValue("TANGENT", out Accessor? tangentAccessor))
                         {
+                            float transformDet = Vector3.Dot(
+                                new Vector3(transform.M11, transform.M12, transform.M13),
+                                Vector3.Cross(new Vector3(transform.M21, transform.M22, transform.M23), new Vector3(transform.M31, transform.M32, transform.M33)));
+                            float handednessScale = transformDet < 0 ? 1 : -1;
+
                             IAccessorArray<Vector4> rawTangents = tangentAccessor.AsVector4Array();
-                            tangents = new Vector3[rawTangents.Count];
+                            tangents = new Vector4[rawTangents.Count];
                             for (int i = 0; i < vertices.Length; i++)
                             {
                                 Vector3 tangent = Vector3.TransformNormal(rawTangents[i].AsVector3(), transform);
                                 tangent.Z = -tangent.Z; // 左手系に変換
-                                tangents[i] = tangent;
+                                tangents[i] = new Vector4(tangent, rawTangents[i].W * handednessScale);
                             }
                         }
                         else
                         {
-                            tangents = new Vector3[vertices.Length];
+                            tangents = new Vector4[vertices.Length];
 
                             if (textureCoords is null)
                             {
-                                Array.Fill(tangents, Vector3.UnitX);
+                                Array.Fill(tangents, new Vector4(Vector3.UnitX, 1));
                             }
                             else
                             {
+                                Vector3[] rawTangents = new Vector3[vertices.Length];
+                                Vector3[] rawBitangents = new Vector3[vertices.Length];
+
                                 for (int i = 0; i < indices.Length; i += 3)
                                 {
                                     int index0 = indices[i];
@@ -259,32 +267,44 @@ namespace TransportX.Rendering.Importing
                                     Vector2 uvEdge01 = uv1 - uv0;
                                     Vector2 uvEdge02 = uv2 - uv0;
 
-                                    float r = 1 / (uvEdge01.X * uvEdge02.Y - uvEdge02.X * uvEdge01.Y);
-                                    if (float.IsNaN(r) || float.IsInfinity(r)) r = 1;
+                                    float det = uvEdge01.X * uvEdge02.Y - uvEdge02.X * uvEdge01.Y;
+                                    float r = 1e-8f < float.Abs(det) ? 1 / det : 1;
 
                                     Vector3 uDirection = new Vector3(
                                         uvEdge02.Y * edge01.X - uvEdge01.Y * edge02.X,
                                         uvEdge02.Y * edge01.Y - uvEdge01.Y * edge02.Y,
                                         uvEdge02.Y * edge01.Z - uvEdge01.Y * edge02.Z) * r;
 
-                                    tangents[index0] += uDirection;
-                                    tangents[index1] += uDirection;
-                                    tangents[index2] += uDirection;
+                                    Vector3 vDirection = new Vector3(
+                                        -uvEdge02.X * edge01.X + uvEdge01.X * edge02.X,
+                                        -uvEdge02.X * edge01.Y + uvEdge01.X * edge02.Y,
+                                        -uvEdge02.X * edge01.Z + uvEdge01.X * edge02.Z) * r;
+
+                                    rawTangents[index0] += uDirection;
+                                    rawTangents[index1] += uDirection;
+                                    rawTangents[index2] += uDirection;
+
+                                    rawBitangents[index0] += vDirection;
+                                    rawBitangents[index1] += vDirection;
+                                    rawBitangents[index2] += vDirection;
                                 }
 
                                 for (int i = 0; i < tangents.Length; i++)
                                 {
                                     Vector3 n = normals![i];
-                                    Vector3 t = tangents[i];
+                                    Vector3 t = rawTangents[i];
+                                    Vector3 b = rawBitangents[i];
 
                                     Vector3 tangent = t - n * Vector3.Dot(n, t);
                                     if (tangent.LengthSquared() < 1e-6f)
                                     {
-                                        tangents[i] = Vector3.UnitX;
+                                        tangents[i] = new Vector4(Vector3.UnitX, 1);
                                     }
                                     else
                                     {
-                                        tangents[i] = Vector3.Normalize(tangent);
+                                        tangent = Vector3.Normalize(tangent);
+                                        float w = Vector3.Dot(Vector3.Cross(n, tangent), -b) < 0 ? -1 : 1;
+                                        tangents[i] = new Vector4(tangent, w);
                                     }
                                 }
                             }

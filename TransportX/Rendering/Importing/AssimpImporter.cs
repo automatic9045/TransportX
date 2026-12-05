@@ -63,7 +63,19 @@ namespace TransportX.Rendering.Importing
                     }
 
                     Vector3[]? normals = isForVisual ? assimpMesh.Normals.ToArray() : null;
-                    Vector3[]? tangents = isForVisual ? assimpMesh.Tangents.ToArray() : null;
+                    Vector4[]? tangents = null;
+                    if (isForVisual)
+                    {
+                        tangents = new Vector4[assimpMesh.Tangents.Count];
+                        for (int j = 0; j < tangents.Length; j++)
+                        {
+                            Vector3 tangent = assimpMesh.Tangents[j];
+                            float w = normals is not null && j < assimpMesh.BiTangents.Count
+                                ? Vector3.Dot(Vector3.Cross(normals[j], tangent), -assimpMesh.BiTangents[j]) < 0 ? -1 : 1
+                                : 1;
+                            tangents[j] = new Vector4(tangent, w);
+                        }
+                    }
 
                     Vector4[]? colors = null;
                     if (assimpMesh.HasVertexColors(0))
