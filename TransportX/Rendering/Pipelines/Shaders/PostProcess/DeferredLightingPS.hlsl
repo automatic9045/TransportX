@@ -11,42 +11,20 @@ struct PS_IN
 
 float4 main(PS_IN input) : SV_Target0
 {
-    float2 uv = input.UV;
-    float width, height;
+    uint width, height;
     RawShadowTexture.GetDimensions(width, height);
-    float2 texelSize = float2(1.0 / float(width), 1.0 / float(height));
+    int2 maxCoord = int2(width - 1, height - 1);
+    int2 centerCoord = clamp(int2(input.Position.xy), int2(0, 0), maxCoord);
+
+    float2 centerSample = RawShadowTexture.Load(int3(centerCoord, 0)).rg;
+    float centerDepth = centerSample.g;
+    float depthThreshold = max(0.05, centerDepth * 0.02);
+    float invTwoSigmaSq = 1.0 / (2.0 * depthThreshold * depthThreshold);
+
+    const float weights[9] = { 1, 2, 1, 2, 4, 2, 1, 2, 1 };
 
     float spatialBlur = 0.0;
     float totalWeight = 0.0;
-
-    const float blurRadius = 1.0;
-
-    /*const float weights[25] =
-    {
-        1, 4, 6, 4, 1,
-        4, 16, 24, 16, 4,
-        6, 24, 36, 24, 6,
-        4, 16, 24, 16, 4,
-        1, 4, 6, 4, 1
-    };
-
-    [unroll]
-    for (int x = -2; x <= 2; ++x)
-    {
-        [unroll]
-        for (int y = -2; y <= 2; ++y)
-        {
-            float2 offsetUV = uv + float2(x, y) * texelSize * blurRadius;
-            float neighborShadow = RawShadowTexture.SampleLevel(Sampler, offsetUV, 0).r;
-
-            float w = weights[(x + 2) + (y + 2) * 5];
-
-            spatialBlur += neighborShadow * w;
-            totalWeight += w;
-        }
-    }*/
-
-    const float weights[9] = { 1, 2, 1, 2, 4, 2, 1, 2, 1 };
 
     [unroll]
     for (int x = -1; x <= 1; ++x)
@@ -54,18 +32,21 @@ float4 main(PS_IN input) : SV_Target0
         [unroll]
         for (int y = -1; y <= 1; ++y)
         {
-            float2 offsetUV = uv + float2(x, y) * texelSize * blurRadius;
-            float neighborShadow = RawShadowTexture.SampleLevel(Sampler, offsetUV, 0).r;
-            float w = weights[(x + 1) + (y + 1) * 3];
-            spatialBlur += neighborShadow * w;
+            int2 sampleCoord = clamp(centerCoord + int2(x, y), int2(0, 0), maxCoord);
+            float2 neighbor = RawShadowTexture.Load(int3(sampleCoord, 0)).rg;
+            float depthDiff = neighbor.g - centerDepth;
+            float depthWeight = exp(-(depthDiff * depthDiff) * invTwoSigmaSq);
+
+            float w = weights[(x + 1) + (y + 1) * 3] * depthWeight;
+            spatialBlur += neighbor.r * w;
             totalWeight += w;
         }
     }
 
-    float currentShadow = spatialBlur / totalWeight;
+    float currentShadow = (0.0 < totalWeight) ? (spatialBlur / totalWeight) : centerSample.r;
 
-    float3 ambient = AmbientTexture.Sample(Sampler, uv).rgb;
-    float3 directional = DirectionalTexture.Sample(Sampler, uv).rgb;
+    float3 ambient = AmbientTexture.Load(int3(centerCoord, 0)).rgb;
+    float3 directional = DirectionalTexture.Load(int3(centerCoord, 0)).rgb;
     float3 finalColor = ambient + directional * currentShadow;
 
     return float4(finalColor, 1.0);

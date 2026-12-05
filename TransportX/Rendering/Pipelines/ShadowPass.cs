@@ -35,7 +35,6 @@ namespace TransportX.Rendering.Pipelines
 
         protected readonly RenderQueue RenderQueue = new();
         protected readonly ShadowCascade[] Cascades = new ShadowCascade[CascadeCount];
-        protected readonly BoundingSphere[] CascadeSpheres = new BoundingSphere[CascadeCount];
 
         public ShadowPass(RenderResourceSet resources, ShadowOptions options)
         {
@@ -54,13 +53,13 @@ namespace TransportX.Rendering.Pipelines
                 AntialiasedLineEnable = false,
                 CullMode = CullMode.None,
                 DepthBias = 0,
-                DepthBiasClamp = 0,
+                DepthBiasClamp = 0.01f,
                 DepthClipEnable = true,
                 FillMode = FillMode.Solid,
                 FrontCounterClockwise = false,
                 MultisampleEnable = false,
                 ScissorEnable = false,
-                SlopeScaledDepthBias = 0,
+                SlopeScaledDepthBias = 1.5f,
             };
             ID3D11RasterizerState rasterizerState = device.CreateRasterizerState(shadowRasterizerDesc);
 
@@ -79,9 +78,10 @@ namespace TransportX.Rendering.Pipelines
             SamplerDescription samplerDesc = new()
             {
                 Filter = Filter.ComparisonMinMagMipLinear,
-                AddressU = TextureAddressMode.Clamp,
-                AddressV = TextureAddressMode.Clamp,
-                AddressW = TextureAddressMode.Clamp,
+                AddressU = TextureAddressMode.Border,
+                AddressV = TextureAddressMode.Border,
+                AddressW = TextureAddressMode.Border,
+                BorderColor = Colors.White,
                 ComparisonFunc = ComparisonFunction.LessEqual,
                 MinLOD = 0,
                 MaxLOD = float.MaxValue,
@@ -144,8 +144,6 @@ namespace TransportX.Rendering.Pipelines
 
                 Vector3 sphereCenterWorld = Vector3.Transform(sliceCenterView, viewInverse);
 
-                CascadeSpheres[i] = new BoundingSphere(sphereCenterWorld, sphereRadius);
-
                 float pullback = sphereRadius + (Options.DrawChunkCount + 1) * Chunk.Size;
                 Vector3 upVector = 0.99f < float.Abs(lightDirection.Y) ? Vector3.UnitZ : Vector3.UnitY;
                 Matrix4x4 shadowView = Matrix4x4.CreateLookAtLeftHanded(-lightDirection * pullback, Vector3.Zero, upVector);
@@ -177,6 +175,8 @@ namespace TransportX.Rendering.Pipelines
                     LightProjection = lightProjection,
                     LightViewProjection = shadowView * lightProjection,
                     SplitDepth = farSplit,
+                    Radius = sphereRadius,
+                    ZRange = maxZ - minZ,
                 };
             }
         }
@@ -204,7 +204,7 @@ namespace TransportX.Rendering.Pipelines
                 };
                 deviceContext.UpdateSubresource(shadowConstants, ShadowBuffer);
 
-                SphereCullingVolume culler = new(CascadeSpheres[i]);
+                FrustumCullingVolume culler = new(new BoundingFrustum(cascade.LightViewProjection));
 
                 RenderQueue.SubmitChunks(deviceContext, shadowViewContext, culler, chunks, RenderLayer.Normal, RenderPassPurpose.ShadowDepth, Options.DrawChunkCount);
                 RenderQueue.SubmitBodies(deviceContext, shadowViewContext, culler, bodies, RenderLayer.Normal, RenderPassPurpose.ShadowDepth);
@@ -234,8 +234,9 @@ namespace TransportX.Rendering.Pipelines
                     LightViewProjection2 = Matrix4x4.Identity,
                     LightViewProjection3 = Matrix4x4.Identity,
                     SplitDepths = new Vector4(CascadeRadii[0], CascadeRadii[1], CascadeRadii[2], 0),
+                    CascadeRadii = new Vector4(CascadeRadii[0], CascadeRadii[1], CascadeRadii[2], 1),
+                    CascadeZRanges = Vector4.One,
                     Resolution = 1,
-                    ZPullback = 0,
                 };
             }
             else
@@ -247,8 +248,9 @@ namespace TransportX.Rendering.Pipelines
                     LightViewProjection2 = Matrix4x4.Transpose(Cascades[2].LightViewProjection),
                     LightViewProjection3 = Matrix4x4.Identity,
                     SplitDepths = new Vector4(Cascades[0].SplitDepth, Cascades[1].SplitDepth, Cascades[2].SplitDepth, 0),
+                    CascadeRadii = new Vector4(Cascades[0].Radius, Cascades[1].Radius, Cascades[2].Radius, 1),
+                    CascadeZRanges = new Vector4(Cascades[0].ZRange, Cascades[1].ZRange, Cascades[2].ZRange, 1),
                     Resolution = Options.Resolution,
-                    ZPullback = (Options.DrawChunkCount + 1) * Chunk.Size,
                 };
             }
 

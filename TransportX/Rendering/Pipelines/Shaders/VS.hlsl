@@ -24,7 +24,8 @@ struct VS_OUT
     float3 WorldPosition : WORLDPOS;
     float3 Normal : NORMAL;
     float3 Tangent : TANGENT;
-    float2 UV : TEXCOORD;
+    float2 UV : TEXCOORD0;
+    float ViewDepth : TEXCOORD1;
 };
 
 VS_OUT main(VS_IN input)
@@ -33,6 +34,7 @@ VS_OUT main(VS_IN input)
 
     float4 worldPosition = mul(input.Position, input.World);
     output.Position = mul(worldPosition, ViewProjection);
+    output.ViewDepth = output.Position.w;
 
     output.WorldPosition = worldPosition.xyz;
 

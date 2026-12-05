@@ -13,5 +13,7 @@ namespace TransportX.Rendering.Pipelines
         public required Matrix4x4 LightProjection { get; init; }
         public required Matrix4x4 LightViewProjection { get; init; }
         public required float SplitDepth { get; init; }
+        public required float Radius { get; init; }
+        public required float ZRange { get; init; }
     }
 }

@@ -53,10 +53,10 @@ cbuffer CSMSamplingBuffer : register(b3)
     float4x4 LightViewProjection2;
     float4x4 LightViewProjection3;
     float4 SplitDepths;
+    float4 CascadeRadii;
+    float4 CascadeZRanges;
     float Resolution;
-    float ZPullback;
-    float2 _Padding5;
-
+    float3 _Padding5;
 }
 
 struct PS_IN
@@ -67,7 +67,8 @@ struct PS_IN
     float3 WorldPosition : WORLDPOS;
     float3 Normal : NORMAL;
     float3 Tangent : TANGENT;
-    float2 UV : TEXCOORD;
+    float2 UV : TEXCOORD0;
+    float ViewDepth : TEXCOORD1;
 };
 
 struct PS_OUT
@@ -131,58 +132,48 @@ float GeometrySmith(float nDotV, float nDotL, float roughness)
     return geometryLight * geometryView;
 }
 
-float2 Hash22(float2 p)
+float InterleavedGradientNoise(float2 screenPos)
 {
-    p = frac(p * float2(127.1, 311.7));
-    p += dot(p, p + 2.0);
-    return frac(p * float2(437.5, 377.1)) * 2.0 - 1.0;
+    float3 magic = float3(0.06711056, 0.00583715, 52.9829189);
+    return frac(magic.z * frac(dot(screenPos, magic.xy)));
 }
 
-float CalculateShadow(float3 worldPos, float3 normal, float3 lightDir, float viewDistance, float2 screenPos)
+float SampleCascadeShadow(int cascadeIndex, float3 worldPos, float3 normal, float nDotL, float rotationAngle)
 {
-    float3 l = normalize(-lightDir);
-    float nDotL = dot(normal, l);
+    float4x4 lightViewProj;
+    float radius;
+    float zRange;
+    float pcfSpread;
 
-    int cascadeIndex = 0;
-    if (SplitDepths.x < viewDistance)
-        cascadeIndex = 1;
-    if (SplitDepths.y < viewDistance)
-        cascadeIndex = 2;
-
-    float radius = 20.0;
-    if (cascadeIndex == 1)
-        radius = 70.0;
-    if (cascadeIndex == 2)
-        radius = 250.0;
-
-    float pcfSpread = 2.0;
-    if (cascadeIndex == 1)
+    if (cascadeIndex == 0)
+    {
+        lightViewProj = LightViewProjection0;
+        radius = CascadeRadii.x;
+        zRange = CascadeZRanges.x;
+        pcfSpread = 1.75;
+    }
+    else if (cascadeIndex == 1)
+    {
+        lightViewProj = LightViewProjection1;
+        radius = CascadeRadii.y;
+        zRange = CascadeZRanges.y;
         pcfSpread = 1.5;
-    if (cascadeIndex == 2)
-        pcfSpread = 1.5;
+    }
+    else
+    {
+        lightViewProj = LightViewProjection2;
+        radius = CascadeRadii.z;
+        zRange = CascadeZRanges.z;
+        pcfSpread = 1.25;
+    }
 
     float texelSizeWorld = (radius * 2.0) / Resolution;
 
-    float clampedNDotL = max(abs(nDotL), 0.1);
-    float sinTheta = sqrt(1.0 - clampedNDotL * clampedNDotL);
-    float tanTheta = sinTheta / clampedNDotL;
-
-    float baseNormal = (cascadeIndex == 0) ? 2.0 : 0.5;
-    float slopeNormal = (cascadeIndex == 0) ? 3.0 : 1.0;
-    float maxNormal = (cascadeIndex == 0) ? 4.0 : 1.5;
-
-    float normalOffset = texelSizeWorld * baseNormal + texelSizeWorld * tanTheta * slopeNormal;
-    normalOffset = min(normalOffset, texelSizeWorld * maxNormal);
+    float sinTheta = sqrt(saturate(1.0 - nDotL * nDotL));
+    float normalOffsetScale = (cascadeIndex == 0) ? 1.25 : 1.0;
+    float normalOffset = texelSizeWorld * (0.25 + sinTheta * normalOffsetScale);
 
     float3 biasedWorldPos = worldPos + (normal * normalOffset);
-
-    float4x4 lightViewProj;
-    if (cascadeIndex == 0)
-        lightViewProj = LightViewProjection0;
-    else if (cascadeIndex == 1)
-        lightViewProj = LightViewProjection1;
-    else
-        lightViewProj = LightViewProjection2;
 
     float4 lightSpacePos = mul(float4(biasedWorldPos, 1.0), lightViewProj);
     float3 projCoords = lightSpacePos.xyz / lightSpacePos.w;
@@ -192,38 +183,82 @@ float CalculateShadow(float3 worldPos, float3 normal, float3 lightDir, float vie
     if (projCoords.x < 0.0 || 1.0 < projCoords.x || projCoords.y < 0.0 || 1.0 < projCoords.y || projCoords.z < 0.0 || 1.0 < projCoords.z)
         return 1.0;
 
-    float currentDepth = projCoords.z;
-    float zFar = ZPullback + radius * 2.0;
-
-    float depthBias = (texelSizeWorld * 0.01) / zFar;
+    float depthBias = (texelSizeWorld * 0.02) / max(zRange, 1.0);
+    float compareDepth = projCoords.z - depthBias;
 
     float texelSizeUV = 1.0 / Resolution;
     float shadow = 0.0;
 
-    float3 magic = float3(0.06711056, 0.00583715, 52.9829189);
-    float noise = frac(magic.z * frac(dot(screenPos, magic.xy)));
-    float angle = noise * 3.14159265 * 2.0;
-
-    const int numSamples = 4;
-    const float goldenAngle = 2.39996;
+    const int numSamples = 16;
+    const float goldenAngle = 2.39996323;
     [unroll]
     for (int i = 0; i < numSamples; ++i)
     {
         float r = sqrt((float(i) + 0.5) / float(numSamples));
-        float theta = float(i) * goldenAngle + angle;
+        float theta = float(i) * goldenAngle + rotationAngle;
 
         float s, c;
         sincos(theta, s, c);
         float2 offset = float2(c, s) * r;
 
         float3 sampleUV = float3(projCoords.xy + offset * texelSizeUV * pcfSpread, cascadeIndex);
-        shadow += ShadowMapTexture.SampleCmpLevelZero(ShadowSampler, sampleUV, projCoords.z - depthBias);
+        shadow += ShadowMapTexture.SampleCmpLevelZero(ShadowSampler, sampleUV, compareDepth);
     }
 
-    float shadowFactor = shadow / float(numSamples);
-    float shadowFade = saturate(nDotL * 5.0);
+    return shadow / float(numSamples);
+}
 
-    return shadowFactor * shadowFade;
+float CalculateShadow(float3 worldPos, float3 normal, float3 lightDir, float viewDepth, float2 screenPos)
+{
+    if (SplitDepths.z <= viewDepth)
+        return 1.0;
+
+    float3 l = normalize(-lightDir);
+    float nDotL = dot(normal, l);
+    if (nDotL <= 0.0)
+        return 0.0;
+
+    int cascadeIndex = 0;
+    if (SplitDepths.x < viewDepth)
+        cascadeIndex = 1;
+    if (SplitDepths.y < viewDepth)
+        cascadeIndex = 2;
+
+    float angle = InterleavedGradientNoise(screenPos) * (2.0 * PI);
+    float shadow = SampleCascadeShadow(cascadeIndex, worldPos, normal, nDotL, angle);
+
+    const float blendRatio = 0.12;
+    if (cascadeIndex == 0)
+    {
+        float blendStart = SplitDepths.x * (1.0 - blendRatio);
+        if (blendStart < viewDepth)
+        {
+            float t = saturate((viewDepth - blendStart) / (SplitDepths.x - blendStart));
+            float nextShadow = SampleCascadeShadow(1, worldPos, normal, nDotL, angle);
+            shadow = lerp(shadow, nextShadow, t);
+        }
+    }
+    else if (cascadeIndex == 1)
+    {
+        float blendStart = SplitDepths.y * (1.0 - blendRatio);
+        if (blendStart < viewDepth)
+        {
+            float t = saturate((viewDepth - blendStart) / (SplitDepths.y - blendStart));
+            float nextShadow = SampleCascadeShadow(2, worldPos, normal, nDotL, angle);
+            shadow = lerp(shadow, nextShadow, t);
+        }
+    }
+    else
+    {
+        float fadeStart = SplitDepths.z * (1.0 - blendRatio);
+        if (fadeStart < viewDepth)
+        {
+            float t = saturate((viewDepth - fadeStart) / (SplitDepths.z - fadeStart));
+            shadow = lerp(shadow, 1.0, t);
+        }
+    }
+
+    return shadow;
 }
 
 float2 GetTextureUV(PS_IN input, uint sampleMode)
@@ -308,8 +343,7 @@ PS_OUT main(PS_IN input)
     float shadow = 1.0f;
     if ((PassFlags & PASSFLAGS_DISABLESHADOWS) == 0)
     {
-        float viewDistance = distance(input.WorldPosition, CameraPosition);
-        shadow = CalculateShadow(input.WorldPosition, geometricNormal, LightDirection, viewDistance, input.Position.xy);
+        shadow = CalculateShadow(input.WorldPosition, geometricNormal, LightDirection, input.ViewDepth, input.Position.xy);
     }
 
     float3 radianceOutUnshadowed = (diffuseRatio * baseColor.rgb / PI + specular) * LightColor * LightIntensity * nDotL;
@@ -348,6 +382,6 @@ PS_OUT main(PS_IN input)
             break;
     }
 
-    output.RawShadowDepth = float4(shadow, input.Position.z, 0.0, 0.0);
+    output.RawShadowDepth = float4(shadow, input.ViewDepth, 0.0, 0.0);
     return output;
 }

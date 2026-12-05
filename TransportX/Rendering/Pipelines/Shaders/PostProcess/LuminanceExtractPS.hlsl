@@ -20,7 +20,7 @@ float4 main(PS_IN input) : SV_TARGET
             float2 uv = float2(x, y);
             float depth = RawShadowDepthTexture.SampleLevel(LinearSampler, uv, 0).g;
 
-            if (0.9999 <= depth)
+            if (1000.0 <= depth)
                 continue;
 
             float3 hdr = HDRTexture.SampleLevel(LinearSampler, uv, 0).rgb;

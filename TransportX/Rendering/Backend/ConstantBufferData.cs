@@ -94,9 +94,10 @@ namespace TransportX.Rendering.Backend
         public Matrix4x4 LightViewProjection2;
         public Matrix4x4 LightViewProjection3;
         public Vector4 SplitDepths;
+        public Vector4 CascadeRadii;
+        public Vector4 CascadeZRanges;
         public float Resolution;
-        public float ZPullback;
-        public Vector2 Padding;
+        public Vector3 Padding;
 
         public CSMSamplingConstants()
         {

@@ -156,7 +156,7 @@ namespace TransportX.Rendering.Pipelines
 
             Context.ClearRenderTargetView(AmbientBuffer.RenderTargetView, Colors.Gray);
             Context.ClearRenderTargetView(DirectionalBuffer.RenderTargetView, Colors.Black);
-            Context.ClearRenderTargetView(RawShadowDepthBuffer.RenderTargetView, Colors.White);
+            Context.ClearRenderTargetView(RawShadowDepthBuffer.RenderTargetView, new Color4(1, 10000, 0, 0));
             Context.ClearDepthStencilView(DepthStencil, DepthStencilClearFlags.Depth | DepthStencilClearFlags.Stencil, 1, 0);
         }
     }
