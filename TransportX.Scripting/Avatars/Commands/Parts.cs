@@ -27,7 +27,7 @@ namespace TransportX.Scripting.Avatars.Commands
         {
             Avatar = avatar;
 
-            TextureFactory = new TextureFactory(Avatar.GraphicsHost.Context, Avatar.GraphicsHost.WICFactory);
+            TextureFactory = new TextureFactory(Avatar.GraphicsHost.Context);
 
             AllKey = new ScriptKeyedList<string, Part>(part => part.Key, Avatar.ErrorCollector, "パーツ", key => Part.Empty(Avatar, key));
         }

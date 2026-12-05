@@ -31,8 +31,8 @@
 
   <ItemGroup>
     <PackageReference Include="AssimpNetter" Version="6.0.5" />
+    <PackageReference Include="BCnEncoder.Net" Version="2.3.0" />
     <PackageReference Include="BepuPhysics" Version="2.4.0" />
-    <PackageReference Include="DirectXTexNet" Version="1.0.7" />
     <PackageReference Include="Microsoft.Extensions.DependencyModel" Version="10.0.12" />
     <PackageReference Include="SharpGLTF.Core" Version="1.0.7" />
     <PackageReference Include="SharpGLTF.Toolkit" Version="1.0.7" />
@@ -41,8 +41,8 @@
     <PackageReference Include="Silk.NET.OpenAL.Extensions.Creative" Version="2.23.0" />
     <PackageReference Include="Silk.NET.OpenAL.Soft.Native" Version="1.23.1" />
     <PackageReference Include="Silk.NET.SDL" Version="2.23.0" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
     <PackageReference Include="Vortice.D3DCompiler" Version="3.8.3" />
-    <PackageReference Include="Vortice.Direct2D1" Version="3.8.3" />
     <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
     <PackageReference Include="Vortice.DirectInput" Version="3.8.3" />
   </ItemGroup>

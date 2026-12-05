@@ -473,7 +473,7 @@ namespace TransportX.Rendering.Importing
                         TextureFormat format = gltfImage.Content switch
                         {
                             MemoryImage image when image.IsDds => TextureFormat.DDS,
-                            _ => TextureFormat.WIC,
+                            _ => TextureFormat.Skia,
                         };
 
                         EmbeddedTexture texture = new()

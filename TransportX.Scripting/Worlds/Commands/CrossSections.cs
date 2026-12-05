@@ -35,7 +35,7 @@ namespace TransportX.Scripting.Worlds.Commands
         {
             World = world;
 
-            TextureFactory = new TextureFactory(World.GraphicsHost.Context, World.GraphicsHost.WICFactory);
+            TextureFactory = new TextureFactory(World.GraphicsHost.Context);
             AllKey = new ScriptDictionary<string, CrossSection>(World.ErrorCollector, "断面", _ => CrossSection.Empty);
         }
 

@@ -9,7 +9,7 @@ namespace TransportX.Rendering.Importing
     internal enum TextureFormat
     {
         Uncompressed,
-        WIC,
+        Skia,
         DDS,
     }
 }

@@ -12,7 +12,6 @@ using CollisionMesh = BepuPhysics.Collidables.Mesh;
 using BepuUtilities.Memory;
 using Vortice.Direct3D11;
 using BoundingBox = Vortice.Mathematics.BoundingBox;
-using Vortice.WIC;
 
 using TransportX.Diagnostics;
 using TransportX.Physics;
@@ -23,7 +22,6 @@ namespace TransportX.Rendering
     public class ModelFactory : IDisposable
     {
         private readonly ID3D11DeviceContext Context;
-        private readonly IWICImagingFactory WICFactory;
         private readonly Simulation? Simulation;
         private readonly IErrorCollector ErrorCollector;
 
@@ -35,17 +33,16 @@ namespace TransportX.Rendering
         public bool IsCollisionSupported => Simulation is not null;
         public IReadOnlyCollection<ID3D11ShaderResourceView> Textures => Builder.Textures;
 
-        public ModelFactory(ID3D11DeviceContext context, IWICImagingFactory wicFactory, Simulation? simulation, IErrorCollector errorCollector)
+        public ModelFactory(ID3D11DeviceContext context, Simulation? simulation, IErrorCollector errorCollector)
         {
             Context = context;
-            WICFactory = wicFactory;
             Simulation = simulation;
             ErrorCollector = errorCollector;
 
             AssimpImporter = new AssimpImporter(ErrorCollector);
             GltfImporter = new GltfImporter(ErrorCollector);
 
-            Builder = new(Context, WICFactory, ErrorCollector);
+            Builder = new(Context, ErrorCollector);
         }
 
         public void Dispose()

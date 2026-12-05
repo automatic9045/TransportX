@@ -7,7 +7,6 @@ using System.Text;
 using System.Threading.Tasks;
 
 using Vortice.Direct3D11;
-using Vortice.WIC;
 
 using TransportX.Diagnostics;
 using TransportX.Rendering.Importing;
@@ -19,13 +18,13 @@ namespace TransportX.Rendering
         private static readonly IReadOnlyDictionary<string, EmbeddedTexture> EmptyEmbeddedTextureMap = new Dictionary<string, EmbeddedTexture>();
 
         internal RawTextureFactory RawFactory { get; }
-        internal WICTextureFactory WICFactory { get; }
+        internal SkiaTextureFactory SkiaFactory { get; }
         internal DDSTextureFactory DDSFactory { get; }
 
-        public TextureFactory(ID3D11DeviceContext context, IWICImagingFactory wic)
+        public TextureFactory(ID3D11DeviceContext context)
         {
             RawFactory = new RawTextureFactory(context);
-            WICFactory = new WICTextureFactory(context, wic);
+            SkiaFactory = new SkiaTextureFactory(context);
             DDSFactory = new DDSTextureFactory(context.Device);
         }
 
@@ -35,7 +34,7 @@ namespace TransportX.Rendering
             ID3D11ShaderResourceView shaderResourceView = extension switch
             {
                 ".dds" => DDSFactory.CreateFromFile(filePath),
-                _ => WICFactory.CreateFromFile(filePath, isLinear, errorCollector),
+                _ => SkiaFactory.CreateFromFile(filePath, isLinear, errorCollector),
             };
             return shaderResourceView;
         }
@@ -63,8 +62,8 @@ namespace TransportX.Rendering
                         return RawFactory.Create(desc);
                     }
 
-                case TextureFormat.WIC:
-                    return WICFactory.CreateFromMemory(embeddedTexture.Data.Span, isLinear, errorCollector);
+                case TextureFormat.Skia:
+                    return SkiaFactory.CreateFromMemory(embeddedTexture.Data.Span, isLinear, errorCollector);
 
                 case TextureFormat.DDS:
                     return DDSFactory.CreateFromMemory(embeddedTexture.Data.Span);
@@ -79,9 +78,9 @@ namespace TransportX.Rendering
         {
             if (!rRef.HasValue && !gRef.HasValue && !bRef.HasValue) return null;
 
-            IWICStream? rStream = null;
-            IWICStream? gStream = null;
-            IWICStream? bStream = null;
+            Stream? rStream = null;
+            Stream? gStream = null;
+            Stream? bStream = null;
 
             try
             {
@@ -94,7 +93,7 @@ namespace TransportX.Rendering
                     return null;
                 }
 
-                return WICFactory.CreateFromMerged(rStream, gStream, bStream, isLinear, errorCollector);
+                return SkiaFactory.CreateFromMerged(rStream, gStream, bStream, isLinear, errorCollector);
             }
             finally
             {
@@ -104,7 +103,7 @@ namespace TransportX.Rendering
             }
 
 
-            IWICStream? OpenReferenceStream(TextureReference textureRef)
+            Stream? OpenReferenceStream(TextureReference textureRef)
             {
                 if (textureRef.Type == TextureReference.TextureType.File)
                 {
@@ -118,26 +117,26 @@ namespace TransportX.Rendering
                         case ".ktx":
                         case ".ktx2":
                             Error error = new(ErrorLevel.Error, $"{extension} 形式のテクスチャ '{path}' は 3 テクスチャの合成に使用できません。" +
-                                "テクスチャの合成は WIC 形式のみ対応しています。", null);
+                                "テクスチャの合成は一般的な画像形式のみ対応しています。", null);
                             errorCollector.Report(error);
                             return null;
                     }
 
-                    return WICFactory.CreateStreamFromFile(path);
+                    return File.OpenRead(path);
                 }
                 else if (textureRef.Type == TextureReference.TextureType.Embedded)
                 {
                     if (embeddedTextures.TryGetValue(textureRef.Key, out EmbeddedTexture embeddedTexture))
                     {
-                        if (embeddedTexture.Format != TextureFormat.WIC)
+                        if (embeddedTexture.Format != TextureFormat.Skia)
                         {
                             Error error = new(ErrorLevel.Error, $"{embeddedTexture.Format} 形式のテクスチャ '{textureRef.Key}' は 3 テクスチャの合成に使用できません。" +
-                                "テクスチャの合成は WIC 形式のみ対応しています。", null);
+                                "テクスチャの合成は一般的な画像形式のみ対応しています。", null);
                             errorCollector.Report(error);
                             return null;
                         }
 
-                        return WICFactory.CreateStreamFromMemory(embeddedTexture.Data.Span);
+                        return new MemoryStream(embeddedTexture.Data.ToArray(), writable: false);
                     }
                 }
 

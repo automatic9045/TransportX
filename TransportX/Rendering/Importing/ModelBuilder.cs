@@ -8,7 +8,6 @@ using System.Text;
 using System.Threading.Tasks;
 
 using Vortice.Direct3D11;
-using Vortice.WIC;
 
 using TransportX.Diagnostics;
 
@@ -19,7 +18,6 @@ namespace TransportX.Rendering.Importing
         private readonly ID3D11DeviceContext Context;
         private readonly IErrorCollector ErrorCollector;
 
-        private readonly IWICImagingFactory WIC;
         private readonly TextureFactory TextureFactory;
 
         private readonly Dictionary<string, ID3D11ShaderResourceView> SharedTextures = [];
@@ -27,13 +25,12 @@ namespace TransportX.Rendering.Importing
         private readonly HashSet<ID3D11ShaderResourceView> TexturesKey = [];
         public IReadOnlyCollection<ID3D11ShaderResourceView> Textures => TexturesKey;
 
-        public ModelBuilder(ID3D11DeviceContext context, IWICImagingFactory wic, IErrorCollector errorCollector)
+        public ModelBuilder(ID3D11DeviceContext context, IErrorCollector errorCollector)
         {
             Context = context;
             ErrorCollector = errorCollector;
 
-            WIC = wic;
-            TextureFactory = new TextureFactory(Context, WIC);
+            TextureFactory = new TextureFactory(Context);
         }
 
         public ModelResourceSet Create(Model modelData, string baseDirectory, string sourceLocation)

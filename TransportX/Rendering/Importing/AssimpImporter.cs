@@ -273,7 +273,7 @@ namespace TransportX.Rendering.Importing
                             format = textureData switch
                             {
                                 _ when textureData.AsSpan().StartsWith("DDS "u8) => TextureFormat.DDS,
-                                _ => TextureFormat.WIC,
+                                _ => TextureFormat.Skia,
                             };
 
                             width = 0;
