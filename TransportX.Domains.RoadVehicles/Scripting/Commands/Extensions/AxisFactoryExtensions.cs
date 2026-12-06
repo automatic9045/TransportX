@@ -5,8 +5,7 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Silk.NET.Input;
-
+using TransportX.Input;
 using TransportX.Scripting.Avatars;
 using AvatarInput = TransportX.Scripting.Avatars.Commands.Input;
 using TransportX.Scripting.Commands;

@@ -11,6 +11,6 @@ namespace TransportX.Data.Input
     public class Key
     {
         [XmlAttribute]
-        public Silk.NET.Input.Key Code { get; set; }
+        public TransportX.Input.Key Code { get; set; }
     }
 }

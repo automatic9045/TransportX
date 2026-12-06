@@ -4,8 +4,6 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Silk.NET.Input;
-
 namespace TransportX.Input.Configuration
 {
     public class AxisBinding

@@ -5,7 +5,6 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Silk.NET.Input;
 using Silk.NET.Maths;
 using Vortice.DXGI;
 using Vortice.Mathematics;
