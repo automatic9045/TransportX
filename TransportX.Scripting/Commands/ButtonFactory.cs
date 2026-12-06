@@ -55,10 +55,10 @@ namespace TransportX.Scripting.Commands
                     JoystickObserversKey.Add(observer);
                 }
 
-                foreach (JoystickPovButtonBinding pov in binding.JoystickPovs)
+                foreach (JoystickHatButtonBinding hat in binding.JoystickHats)
                 {
-                    JoystickPovObserver observer = Parent.InputClient.ObserveJoystickPov(pov.DeviceGuid, pov.PovIndex);
-                    JoystickObserversKey.Add(observer.AsButton(pov.Direction));
+                    JoystickHatObserver observer = Parent.InputClient.ObserveJoystickHat(hat.DeviceGuid, hat.HatIndex);
+                    JoystickObserversKey.Add(observer.AsButton(hat.Direction));
                 }
             }
 

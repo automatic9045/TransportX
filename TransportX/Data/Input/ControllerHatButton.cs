@@ -9,12 +9,12 @@ using TransportX.Input;
 
 namespace TransportX.Data.Input
 {
-    public class ControllerPovAxis : ControllerAxisBase
+    public class ControllerHatButton : ControllerButtonBase
     {
         [XmlAttribute]
-        public int PovIndex { get; set; } = 0;
+        public int HatIndex { get; set; } = 0;
 
         [XmlAttribute]
-        public JoystickPovAxisType AxisType { get; set; } = JoystickPovAxisType.X;
+        public JoystickHatDirection Direction { get; set; } = JoystickHatDirection.Up;
     }
 }

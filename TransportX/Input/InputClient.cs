@@ -21,7 +21,7 @@ namespace TransportX.Input
         private readonly ConcurrentDictionary<Key, List<KeyObserver>> Keys = new();
         private readonly List<JoystickButtonObserver> JoystickButtons = [];
         private readonly List<JoystickAxisObserver> JoystickAxes = [];
-        private readonly List<JoystickPovObserver> JoystickPovs = [];
+        private readonly List<JoystickHatObserver> JoystickHats = [];
 
         private Vector2 OldMousePosition = Vector2.NaN;
 
@@ -142,12 +142,12 @@ namespace TransportX.Input
             return observer;
         }
 
-        public JoystickPovObserver ObserveJoystickPov(Guid deviceGuid, int povIndex)
+        public JoystickHatObserver ObserveJoystickHat(Guid deviceGuid, int hatIndex)
         {
-            JoystickPovObserver observer = new(deviceGuid, povIndex);
-            observer.Disposing += (sender, e) => JoystickPovs.Remove(observer);
+            JoystickHatObserver observer = new(deviceGuid, hatIndex);
+            observer.Disposing += (sender, e) => JoystickHats.Remove(observer);
 
-            JoystickPovs.Add(observer);
+            JoystickHats.Add(observer);
             return observer;
         }
 
@@ -184,7 +184,7 @@ namespace TransportX.Input
                 observer.IsConnected = true;
             }
 
-            foreach (JoystickPovObserver observer in JoystickPovs)
+            foreach (JoystickHatObserver observer in JoystickHats)
             {
                 if (!InputHost.JoystickStates.TryGetValue(observer.DeviceGuid, out JoystickState? state))
                 {
@@ -192,7 +192,7 @@ namespace TransportX.Input
                     continue;
                 }
 
-                int value = observer.PovIndex < state.PointOfViewControllers.Length ? state.PointOfViewControllers[observer.PovIndex] : 0;
+                int value = observer.HatIndex < state.PointOfViewControllers.Length ? state.PointOfViewControllers[observer.HatIndex] : 0;
                 observer.Update(value);
                 observer.IsConnected = true;
             }

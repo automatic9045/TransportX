@@ -31,7 +31,7 @@ namespace TransportX.Input.Configuration
             Dictionary<string, ButtonBinding> buttonBindings = data.Buttons.ToDictionary(buttonData => buttonData.Key, buttonData =>
             {
                 List<JoystickButtonBinding> joysticks = [];
-                List<JoystickPovButtonBinding> joystickPovs = [];
+                List<JoystickHatButtonBinding> joystickHats = [];
                 foreach (Data.Input.ControllerButtonBase controllerButtonBaseData in buttonData.Controllers)
                 {
                     if (!GetControllerData(controllerButtonBaseData.Key, out GameControllerData controllerData)) continue;
@@ -44,10 +44,10 @@ namespace TransportX.Input.Configuration
                             joysticks.Add(joystick);
                             break;
                         }
-                        case Data.Input.ControllerPovButton controllerPovButtonData:
+                        case Data.Input.ControllerHatButton controllerHatButtonData:
                         {
-                            JoystickPovButtonBinding joystick = new(controllerData.Guid, controllerPovButtonData.PovIndex, controllerPovButtonData.Direction);
-                            joystickPovs.Add(joystick);
+                            JoystickHatButtonBinding joystick = new(controllerData.Guid, controllerHatButtonData.HatIndex, controllerHatButtonData.Direction);
+                            joystickHats.Add(joystick);
                             break;
                         }
                     }
@@ -57,14 +57,14 @@ namespace TransportX.Input.Configuration
                 {
                     Keys = buttonData.Keyboard.ConvertAll(keyData => keyData.Code),
                     Joysticks = joysticks,
-                    JoystickPovs = joystickPovs,
+                    JoystickHats = joystickHats,
                 };
             });
 
             Dictionary<string, AxisBinding> axisBindings = data.Axes.ToDictionary(axisData => axisData.Key, axisData =>
             {
                 List<JoystickAxisBinding> joysticks = [];
-                List<JoystickPovAxisBinding> joystickPovs = [];
+                List<JoystickHatAxisBinding> joystickHats = [];
                 foreach (Data.Input.ControllerAxisBase controllerAxisBaseData in axisData.Controllers)
                 {
                     if (!GetControllerData(controllerAxisBaseData.Key, out GameControllerData controllerData)) continue;
@@ -85,16 +85,16 @@ namespace TransportX.Input.Configuration
                             joysticks.Add(joystick);
                             break;
                         }
-                        case Data.Input.ControllerPovAxis controllerPovAxisData:
+                        case Data.Input.ControllerHatAxis controllerHatAxisData:
                         {
-                            JoystickPovAxisBinding joystick = new(controllerData.Guid, controllerPovAxisData.PovIndex, controllerPovAxisData.AxisType)
+                            JoystickHatAxisBinding joystick = new(controllerData.Guid, controllerHatAxisData.HatIndex, controllerHatAxisData.AxisType)
                             {
-                                RawMin = JoystickPovObserver.AxisMin,
-                                RawNeutral = JoystickPovObserver.AxisNeutral,
-                                RawMax = JoystickPovObserver.AxisMax,
+                                RawMin = JoystickHatObserver.AxisMin,
+                                RawNeutral = JoystickHatObserver.AxisNeutral,
+                                RawMax = JoystickHatObserver.AxisMax,
                                 IsInverted = false,
                             };
-                            joystickPovs.Add(joystick);
+                            joystickHats.Add(joystick);
                             break;
                         }
                     }

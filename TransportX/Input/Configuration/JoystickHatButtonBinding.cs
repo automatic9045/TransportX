@@ -6,16 +6,16 @@ using System.Threading.Tasks;
 
 namespace TransportX.Input.Configuration
 {
-    public class JoystickPovButtonBinding
+    public class JoystickHatButtonBinding
     {
         public Guid DeviceGuid { get; }
-        public int PovIndex { get; }
-        public JoystickPovDirection Direction { get; }
+        public int HatIndex { get; }
+        public JoystickHatDirection Direction { get; }
 
-        public JoystickPovButtonBinding(Guid deviceGuid, int povIndex, JoystickPovDirection direction)
+        public JoystickHatButtonBinding(Guid deviceGuid, int hatIndex, JoystickHatDirection direction)
         {
             DeviceGuid = deviceGuid;
-            PovIndex = povIndex;
+            HatIndex = hatIndex;
             Direction = direction;
         }
     }

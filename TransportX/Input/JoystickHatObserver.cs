@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace TransportX.Input
 {
-    public class JoystickPovObserver : IDisposable
+    public class JoystickHatObserver : IDisposable
     {
         public const int AxisMin = -AxisMax;
         public const int AxisNeutral = 0;
@@ -14,7 +14,7 @@ namespace TransportX.Input
 
 
         public Guid DeviceGuid { get; }
-        public int PovIndex { get; }
+        public int HatIndex { get; }
 
         public bool IsConnected { get; internal set; } = false;
 
@@ -28,10 +28,10 @@ namespace TransportX.Input
 
         internal event EventHandler? Disposing;
 
-        public JoystickPovObserver(Guid deviceGuid, int povIndex)
+        public JoystickHatObserver(Guid deviceGuid, int hatIndex)
         {
             DeviceGuid = deviceGuid;
-            PovIndex = povIndex;
+            HatIndex = hatIndex;
         }
 
         public void Dispose()
@@ -39,9 +39,9 @@ namespace TransportX.Input
             Disposing?.Invoke(this, EventArgs.Empty);
         }
 
-        internal void Update(int povValue)
+        internal void Update(int hatValue)
         {
-            if (povValue == -1)
+            if (hatValue == -1)
             {
                 X = 0;
                 Y = 0;
@@ -52,7 +52,7 @@ namespace TransportX.Input
             }
             else
             {
-                float rad = povValue * float.Pi / 18000;
+                float rad = hatValue * float.Pi / 18000;
                 X = (int)(float.Sin(rad) * 100000);
                 Y = (int)(-float.Cos(rad) * 100000);
 
@@ -63,40 +63,40 @@ namespace TransportX.Input
             }
         }
 
-        public bool IsPressed(JoystickPovDirection direction)
+        public bool IsPressed(JoystickHatDirection direction)
         {
             return direction switch
             {
-                JoystickPovDirection.Up => IsUp,
-                JoystickPovDirection.Right => IsRight,
-                JoystickPovDirection.Down => IsDown,
-                JoystickPovDirection.Left => IsLeft,
+                JoystickHatDirection.Up => IsUp,
+                JoystickHatDirection.Right => IsRight,
+                JoystickHatDirection.Down => IsDown,
+                JoystickHatDirection.Left => IsLeft,
                 _ => false,
             };
         }
 
-        public int GetValue(JoystickPovAxisType axis)
+        public int GetValue(JoystickHatAxisType axis)
         {
             return axis switch
             {
-                JoystickPovAxisType.X => X,
-                JoystickPovAxisType.Y => Y,
+                JoystickHatAxisType.X => X,
+                JoystickHatAxisType.Y => Y,
                 _ => 0,
             };
         }
 
-        public IJoystickButtonObserver AsButton(JoystickPovDirection direction) => new ButtonObserver(this, direction);
-        public IJoystickAxisObserver AsAxis(JoystickPovAxisType axis) => new AxisObserver(this, axis);
+        public IJoystickButtonObserver AsButton(JoystickHatDirection direction) => new ButtonObserver(this, direction);
+        public IJoystickAxisObserver AsAxis(JoystickHatAxisType axis) => new AxisObserver(this, axis);
 
 
         private class ButtonObserver : IJoystickButtonObserver
         {
-            private readonly JoystickPovObserver Source;
-            private readonly JoystickPovDirection Direction;
+            private readonly JoystickHatObserver Source;
+            private readonly JoystickHatDirection Direction;
 
             public bool IsPressed => Source.IsPressed(Direction);
 
-            public ButtonObserver(JoystickPovObserver source, JoystickPovDirection direction)
+            public ButtonObserver(JoystickHatObserver source, JoystickHatDirection direction)
             {
                 Source = source;
                 Direction = direction;
@@ -110,13 +110,13 @@ namespace TransportX.Input
 
         private class AxisObserver : IJoystickAxisObserver
         {
-            private readonly JoystickPovObserver Source;
-            private readonly JoystickPovAxisType Axis;
+            private readonly JoystickHatObserver Source;
+            private readonly JoystickHatAxisType Axis;
 
             public bool IsConnected => Source.IsConnected;
             public int Value => Source.GetValue(Axis);
 
-            public AxisObserver(JoystickPovObserver source, JoystickPovAxisType axis)
+            public AxisObserver(JoystickHatObserver source, JoystickHatAxisType axis)
             {
                 Source = source;
                 Axis = axis;

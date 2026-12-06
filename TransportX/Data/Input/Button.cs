@@ -16,7 +16,7 @@ namespace TransportX.Data.Input
         public List<Key> Keyboard { get; set; } = [];
 
         [XmlArrayItem("Controller", typeof(ControllerButton))]
-        [XmlArrayItem("ControllerPov", typeof(ControllerPovButton))]
+        [XmlArrayItem("ControllerHat", typeof(ControllerHatButton))]
         public List<ControllerButtonBase> Controllers { get; set; } = [];
     }
 }

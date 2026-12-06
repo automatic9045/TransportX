@@ -233,10 +233,10 @@ namespace TransportX.Scripting.Commands
                     JoystickBindingsKey.Add(joystickBinding);
                 }
 
-                foreach (JoystickPovAxisBinding pov in binding.JoystickPovs)
+                foreach (JoystickHatAxisBinding hat in binding.JoystickHats)
                 {
-                    JoystickPovObserver observer = Parent.InputClient.ObserveJoystickPov(pov.DeviceGuid, pov.PovIndex);
-                    ScriptAxis.JoystickAxisBinding joystickBinding = new(observer.AsAxis(pov.AxisType), pov.RawMin, pov.RawNeutral, pov.RawMax, pov.IsInverted);
+                    JoystickHatObserver observer = Parent.InputClient.ObserveJoystickHat(hat.DeviceGuid, hat.HatIndex);
+                    ScriptAxis.JoystickAxisBinding joystickBinding = new(observer.AsAxis(hat.AxisType), hat.RawMin, hat.RawNeutral, hat.RawMax, hat.IsInverted);
                     JoystickBindingsKey.Add(joystickBinding);
                 }
             }

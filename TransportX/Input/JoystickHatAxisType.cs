@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace TransportX.Input
 {
-    public enum JoystickPovAxisType
+    public enum JoystickHatAxisType
     {
         X,
         Y,

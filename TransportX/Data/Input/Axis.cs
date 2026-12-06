@@ -22,7 +22,7 @@ namespace TransportX.Data.Input
         public List<KeyboardAction> KeyboardReset { get; set; } = [];
 
         [XmlArrayItem("Controller", typeof(ControllerAxis))]
-        [XmlArrayItem("ControllerPov", typeof(ControllerPovAxis))]
+        [XmlArrayItem("ControllerHat", typeof(ControllerHatAxis))]
         public List<ControllerAxisBase> Controllers { get; set; } = [];
     }
 }
