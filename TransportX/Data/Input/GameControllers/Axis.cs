@@ -5,14 +5,12 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Xml.Serialization;
 
-using TransportX.Input;
-
 namespace TransportX.Data.Input.GameControllers
 {
     public class Axis
     {
         [XmlAttribute]
-        public JoystickAxisType Type { get; set; }
+        public int Index { get; set; }
 
         [XmlAttribute]
         public int RawMin { get; set; }

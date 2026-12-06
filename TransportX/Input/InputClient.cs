@@ -131,9 +131,9 @@ namespace TransportX.Input
             return observer;
         }
 
-        public JoystickAxisObserver ObserveJoystickAxis(Guid deviceGuid, JoystickAxisType axisType)
+        public JoystickAxisObserver ObserveJoystickAxis(Guid deviceGuid, int axisIndex)
         {
-            JoystickAxisObserver observer = new(deviceGuid, axisType);
+            JoystickAxisObserver observer = new(deviceGuid, axisIndex);
             observer.Disposing += (sender, e) => JoystickAxes.Remove(observer);
 
             JoystickAxes.Add(observer);
@@ -167,16 +167,16 @@ namespace TransportX.Input
                     continue;
                 }
 
-                observer.Value = observer.AxisType switch
+                observer.Value = observer.AxisIndex switch
                 {
-                    JoystickAxisType.X => state.X,
-                    JoystickAxisType.Y => state.Y,
-                    JoystickAxisType.Z => state.Z,
-                    JoystickAxisType.RotationX => state.RotationX,
-                    JoystickAxisType.RotationY => state.RotationY,
-                    JoystickAxisType.RotationZ => state.RotationZ,
-                    JoystickAxisType.Slider0 => 0 < state.Sliders.Length ? state.Sliders[0] : 0,
-                    JoystickAxisType.Slider1 => 1 < state.Sliders.Length ? state.Sliders[1] : 0,
+                    0 => state.X,
+                    1 => state.Y,
+                    2 => state.Z,
+                    3 => state.RotationX,
+                    4 => state.RotationY,
+                    5 => state.RotationZ,
+                    6 => 0 < state.Sliders.Length ? state.Sliders[0] : 0,
+                    7 => 1 < state.Sliders.Length ? state.Sliders[1] : 0,
                     _ => 0,
                 };
                 observer.IsConnected = true;

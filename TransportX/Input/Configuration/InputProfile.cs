@@ -75,9 +75,9 @@ namespace TransportX.Input.Configuration
                     {
                         case Data.Input.ControllerAxis controllerAxisData:
                         {
-                            Data.Input.GameControllers.Axis axisConfiguration = controllerData.Data.Axes.FirstOrDefault(x => x.Type == controllerAxisData.AxisType) ?? new();
+                            Data.Input.GameControllers.Axis axisConfiguration = controllerData.Data.Axes.FirstOrDefault(x => x.Index == controllerAxisData.AxisIndex) ?? new();
 
-                            JoystickAxisBinding joystick = new(controllerData.Guid, controllerAxisData.AxisType)
+                            JoystickAxisBinding joystick = new(controllerData.Guid, controllerAxisData.AxisIndex)
                             {
                                 RawMin = axisConfiguration.RawMin,
                                 RawNeutral = axisConfiguration.RawNeutral,

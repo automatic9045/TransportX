@@ -230,7 +230,7 @@ namespace TransportX.Scripting.Commands
             {
                 foreach (JoystickAxisBinding joystick in binding.Joysticks)
                 {
-                    JoystickAxisObserver observer = Parent.InputClient.ObserveJoystickAxis(joystick.DeviceGuid, joystick.AxisType);
+                    JoystickAxisObserver observer = Parent.InputClient.ObserveJoystickAxis(joystick.DeviceGuid, joystick.AxisIndex);
                     ScriptAxis.JoystickAxisBinding joystickBinding = new(observer, joystick.RawMin, joystick.RawNeutral, joystick.RawMax, joystick.IsInverted);
                     JoystickBindingsKey.Add(joystickBinding);
                 }

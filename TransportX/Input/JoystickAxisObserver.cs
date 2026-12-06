@@ -9,17 +9,17 @@ namespace TransportX.Input
     public class JoystickAxisObserver : IJoystickAxisObserver
     {
         public Guid DeviceGuid { get; }
-        public JoystickAxisType AxisType { get; }
+        public int AxisIndex { get; }
 
         public bool IsConnected { get; internal set; } = false;
         public int Value { get; internal set; } = 0;
 
         internal event EventHandler? Disposing;
 
-        public JoystickAxisObserver(Guid deviceGuid, JoystickAxisType axisType)
+        public JoystickAxisObserver(Guid deviceGuid, int axisIndex)
         {
             DeviceGuid = deviceGuid;
-            AxisType = axisType;
+            AxisIndex = axisIndex;
         }
 
         public void Dispose()

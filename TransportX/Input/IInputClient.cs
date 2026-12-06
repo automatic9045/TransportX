@@ -19,7 +19,7 @@ namespace TransportX.Input
 
         KeyObserver ObserveKey(Key key);
         JoystickButtonObserver ObserveJoystickButton(Guid deviceGuid, int buttonIndex);
-        JoystickAxisObserver ObserveJoystickAxis(Guid deviceGuid, JoystickAxisType axisType);
+        JoystickAxisObserver ObserveJoystickAxis(Guid deviceGuid, int axisIndex);
         JoystickPovObserver ObserveJoystickPov(Guid deviceGuid, int povIndex);
 
         void Tick(TimeSpan elapsed);
