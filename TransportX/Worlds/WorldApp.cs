@@ -5,7 +5,6 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Silk.NET.Maths;
 using Vortice.DXGI;
 using Vortice.Mathematics;
 
@@ -118,6 +117,7 @@ namespace TransportX.Worlds
             DebugInput.Dispose();
 
             World.Dispose();
+            World.InputHost.Dispose();
             World.AudioHost.Dispose();
 
             PhysicsHost.Dispose();
@@ -144,7 +144,7 @@ namespace TransportX.Worlds
         {
             if (IsDisposed) return;
 
-            ViewpointInput.ClientSize = new SizeI(Host.Platform.Window.Size.X, Host.Platform.Window.Size.Y);
+            ViewpointInput.ClientSize = Host.Platform.Window.Size;
 
             UpdateTimeManager.Tick(TimeSpan.FromSeconds(deltaTime));
             TimeSpan elapsed = UpdateTimeManager.DeltaTime;
@@ -167,11 +167,11 @@ namespace TransportX.Worlds
             GraphicsClient.SwapChain!.Present(1, PresentFlags.None);
         }
 
-        private void OnResize(Vector2D<int> size)
+        private void OnResize(SizeI size)
         {
-            if (0 < size.X && 0 < size.Y)
+            if (0 < size.Width && 0 < size.Height)
             {
-                GraphicsClient.Resize(size.X, size.Y);
+                GraphicsClient.Resize(size.Width, size.Height);
             }
         }
 

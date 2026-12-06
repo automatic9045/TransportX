@@ -1,13 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Silk.NET.SDL;
-using Vortice.DirectInput;
+using SDL3;
 
 using TransportX.Diagnostics;
 using TransportX.Input.Configuration;
@@ -46,33 +44,17 @@ namespace TransportX.Input
                 profiles.Add(profile.Key, profile);
             }
 
-            MessageBox.Button okButton = new("OK", MessageBoxButtonFlags.ReturnkeyDefault);
+            MessageBox.Button okButton = new("OK", SDL.MessageBoxButtonFlags.ReturnkeyDefault);
             MessageBox.Button guidButton = new("GUID をコピー", default);
-            foreach ((Guid guid, IDirectInputDevice8 device) in host.JoystickDevices)
+            foreach ((Guid guid, JoystickInfo device) in host.JoystickDevices)
             {
                 if (controllerGuids.Contains(guid)) continue;
 
-                MessageBox.Show($"未登録のゲームコントローラーを認識しました:\n\n{device.DeviceInfo.ProductName}",
-                    [okButton, guidButton], nameof(TransportX), MessageBoxFlags.Information, null, out MessageBox.Button? result);
+                MessageBox.Show($"未登録のゲームコントローラーを認識しました:\n\n{device.Name}",
+                    [okButton, guidButton], nameof(TransportX), SDL.MessageBoxFlags.Information, null, out MessageBox.Button? result);
                 if (result != guidButton) continue;
 
-                ProcessStartInfo psi = new()
-                {
-                    FileName = "clip",
-                    RedirectStandardInput = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    StandardInputEncoding = Encoding.Unicode,
-                };
-
-                using Process process = new()
-                {
-                    StartInfo = psi,
-                };
-                process.Start();
-                process.StandardInput.Write(device.DeviceInfo.InstanceGuid.ToString("D"));
-                process.StandardInput.Close();
-                process.WaitForExit();
+                SDL.SetClipboardText(guid.ToString("D"));
             }
 
             return new InputClient(host, profiles);

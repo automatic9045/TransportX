@@ -5,7 +5,6 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Silk.NET.Windowing;
 using Vortice.DXGI;
 using Vortice.Mathematics;
 
@@ -37,11 +36,11 @@ namespace TransportX.Worlds
         public IApp Create(IAppHost host, WorldAppParameters parameters)
         {
             IWindow window = host.Platform.Window;
-            if (window.Native is null || window.Native.Win32 is null)
+            nint hwnd = window.Win32Hwnd;
+            if (hwnd == nint.Zero)
             {
                 throw new NotSupportedException("Windows 環境以外では実行できません。");
             }
-            nint hwnd = window.Native.Win32.Value.Hwnd;
 
             ErrorCollector errorCollector = new(host.Platform.Window);
             Config config = Config.Import(errorCollector);
@@ -51,8 +50,8 @@ namespace TransportX.Worlds
             SwapChainDescription1 swapChainDesc = new()
             {
                 BufferCount = 2,
-                Width = (uint)window.Size.X,
-                Height = (uint)window.Size.Y,
+                Width = (uint)window.Size.Width,
+                Height = (uint)window.Size.Height,
                 Format = Format.R8G8B8A8_UNorm,
                 SampleDescription = new SampleDescription(1, 0),
                 SwapEffect = SwapEffect.FlipDiscard,
@@ -66,7 +65,7 @@ namespace TransportX.Worlds
             IDXGISwapChain1 swapChain = graphicsHost.DXGIFactory.CreateSwapChainForHwnd(graphicsHost.Device, hwnd, swapChainDesc, fullscreenDesc);
 
             GraphicsClient graphicsClient = new(graphicsHost, hwnd, swapChain);
-            graphicsClient.Resize(window.Size.X, window.Size.Y);
+            graphicsClient.Resize(window.Size.Width, window.Size.Height);
 
             graphicsHost.Context.ClearRenderTargetView(graphicsClient.Surface?.RenderTarget, Colors.Black);
             graphicsClient.SwapChain!.Present(1, PresentFlags.None);
@@ -74,7 +73,7 @@ namespace TransportX.Worlds
             AudioHost audioHost = new();
             AudioClient audioClient = new(audioHost);
 
-            InputHost inputHost = new(host.Platform.Input, hwnd);
+            InputHost inputHost = new(window);
             InputClient inputClient = InputClientFactory.Create(inputHost, config.Input, errorCollector);
 
             PhysicsHost physicsHost = PhysicsHost.Create();

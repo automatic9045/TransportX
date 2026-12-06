@@ -4,8 +4,6 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Silk.NET.Input;
-using Key = TransportX.Input.Key;
 using Vortice.Mathematics;
 
 using TransportX.Input;

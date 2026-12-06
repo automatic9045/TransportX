@@ -1,110 +1,151 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using SharpGen.Runtime;
-using Silk.NET.Input;
-using Vortice.DirectInput;
+using SDL3;
 
 namespace TransportX.Input
 {
     public class InputHost : IInputHost
     {
-        private readonly nint Hwnd;
+        private readonly IWindow Window;
 
-        public IInputContext SilkContext { get; }
-        public IDirectInput8 DirectInput { get; }
+        private readonly Dictionary<Guid, JoystickInfo> JoystickDevicesKey = [];
+        public IReadOnlyDictionary<Guid, JoystickInfo> JoystickDevices => JoystickDevicesKey;
 
-        private readonly Dictionary<Guid, IDirectInputDevice8> JoystickDevicesKey = [];
-        public IReadOnlyDictionary<Guid, IDirectInputDevice8> JoystickDevices => JoystickDevicesKey;
+        private readonly Dictionary<uint, Guid> InstanceIdToGuid = [];
 
-        private readonly Dictionary<Guid, JoystickState> JoystickStatesKey = [];
-        public IReadOnlyDictionary<Guid, JoystickState> JoystickStates => JoystickStatesKey;
+        public event Action<Key>? KeyDown;
+        public event Action<Key>? KeyUp;
+        public event MouseMoveEventHandler? MouseMove;
+        public event MouseScrollEventHandler? MouseScroll;
 
-        public InputHost(IInputContext silkContext, nint hwnd)
+        public InputHost(IWindow window)
         {
-            SilkContext = silkContext;
-            Hwnd = hwnd;
-            DirectInput = DInput.DirectInput8Create();
+            Window = window;
+            Window.EventReceived += OnEventReceived;
 
             RefreshDevices();
         }
 
         public void Dispose()
         {
-            foreach (IDirectInputDevice8 device in JoystickDevicesKey.Values)
+            Window.EventReceived -= OnEventReceived;
+
+            foreach (JoystickInfo device in JoystickDevicesKey.Values)
             {
-                device.Unacquire();
-                device.Dispose();
+                SDL.CloseJoystick(device.Handle);
             }
 
             JoystickDevicesKey.Clear();
-            DirectInput.Dispose();
+            InstanceIdToGuid.Clear();
         }
 
         public void RefreshDevices()
         {
-            IList<DeviceInstance> instances = DirectInput.GetDevices(DeviceClass.GameControl, DeviceEnumerationFlags.AttachedOnly);
+            uint[]? instanceIds = SDL.GetJoysticks(out int count);
+            HashSet<uint> attachedIds = instanceIds is null ? [] : [.. instanceIds.Take(count)];
 
-            List<Guid> toRemove = [];
-            foreach (Guid guid in JoystickDevicesKey.Keys)
+            List<uint> toRemove = [];
+            foreach (uint instanceId in InstanceIdToGuid.Keys)
             {
-                bool found = false;
-                foreach (DeviceInstance instance in instances)
+                if (!attachedIds.Contains(instanceId))
                 {
-                    if (instance.InstanceGuid == guid)
+                    toRemove.Add(instanceId);
+                }
+            }
+
+            foreach (uint instanceId in toRemove)
+            {
+                RemoveJoystick(instanceId);
+            }
+
+            if (instanceIds is not null)
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    uint instanceId = instanceIds[i];
+                    if (!InstanceIdToGuid.ContainsKey(instanceId))
                     {
-                        found = true;
-                        break;
+                        AddJoystick(instanceId);
                     }
                 }
-                if (!found)
-                {
-                    toRemove.Add(guid);
-                }
+            }
+        }
+
+        private unsafe void AddJoystick(uint instanceId)
+        {
+            if (InstanceIdToGuid.ContainsKey(instanceId)) return;
+
+            nint handle = SDL.OpenJoystick(instanceId);
+            if (handle == nint.Zero) return;
+
+            SDL.GUID sdlGuid = SDL.GetJoystickGUID(handle);
+            Guid guid = new(new ReadOnlySpan<byte>(sdlGuid.Data, 16));
+            if (JoystickDevicesKey.ContainsKey(guid))
+            {
+                SDL.CloseJoystick(handle);
+                return;
             }
 
-            foreach (Guid guid in toRemove)
-            {
-                IDirectInputDevice8 device = JoystickDevicesKey[guid];
-                device.Unacquire();
-                device.Dispose();
-                JoystickDevicesKey.Remove(guid);
-                JoystickStatesKey.Remove(guid);
-            }
+            string name = SDL.GetJoystickName(handle) ?? string.Empty;
+            JoystickDevicesKey.Add(guid, new JoystickInfo(guid, name, handle));
+            InstanceIdToGuid.Add(instanceId, guid);
+        }
 
-            foreach (DeviceInstance instance in instances)
+        private void RemoveJoystick(uint instanceId)
+        {
+            if (InstanceIdToGuid.Remove(instanceId, out Guid guid))
             {
-                if (!JoystickDevicesKey.ContainsKey(instance.InstanceGuid))
+                if (JoystickDevicesKey.Remove(guid, out JoystickInfo device))
                 {
-                    IDirectInputDevice8 device = DirectInput.CreateDevice(instance.InstanceGuid);
-                    device.SetDataFormat<RawJoystickState>();
-                    device.SetCooperativeLevel(Hwnd, CooperativeLevel.Background | CooperativeLevel.Exclusive);
-
-                    device.Acquire();
-
-                    JoystickDevicesKey.Add(instance.InstanceGuid, device);
-                    JoystickStatesKey.Add(instance.InstanceGuid, new JoystickState());
+                    SDL.CloseJoystick(device.Handle);
                 }
+            }
+        }
+
+        private void OnEventReceived(SDL.Event e)
+        {
+            switch ((SDL.EventType)e.Type)
+            {
+                case SDL.EventType.KeyDown:
+                    if (!e.Key.Repeat)
+                    {
+                        KeyDown?.Invoke((Key)(int)e.Key.Scancode);
+                    }
+                    break;
+
+                case SDL.EventType.KeyUp:
+                    KeyUp?.Invoke((Key)(int)e.Key.Scancode);
+                    break;
+
+                case SDL.EventType.MouseMotion:
+                    MouseMove?.Invoke(new MouseState(e.Motion.State), new Vector2(e.Motion.XRel, e.Motion.YRel));
+                    break;
+
+                case SDL.EventType.MouseWheel:
+                {
+                    SDL.MouseButtonFlags buttons = SDL.GetMouseState(out _, out _);
+                    MouseScroll?.Invoke(new MouseState(buttons), new Vector2(e.Wheel.X, e.Wheel.Y));
+                    break;
+                }
+
+                case SDL.EventType.JoystickAdded:
+                    AddJoystick(e.JDevice.Which);
+                    break;
+
+                case SDL.EventType.JoystickRemoved:
+                    RemoveJoystick(e.JDevice.Which);
+                    break;
             }
         }
 
         public void Tick(TimeSpan elapsed)
         {
-            foreach ((Guid guid, IDirectInputDevice8 device) in JoystickDevicesKey)
-            {
-                Result result = device.Poll();
-                if (result.Failure)
-                {
-                    device.Acquire();
-                    continue;
-                }
-
-                JoystickState state = device.GetCurrentJoystickState();
-                JoystickStatesKey[guid] = state;
-            }
+            SDL.UpdateJoysticks();
         }
     }
 }

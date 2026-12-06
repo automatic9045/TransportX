@@ -6,10 +6,7 @@ using System.Runtime.Loader;
 using System.Text;
 using System.Threading.Tasks;
 
-using Silk.NET.Input;
-using Silk.NET.SDL;
-using Silk.NET.Windowing;
-using Silk.NET.Windowing.Sdl;
+using SDL3;
 
 using TransportX.Dependency;
 using TransportX.Diagnostics;
@@ -22,7 +19,6 @@ namespace TransportX.Player
     {
         private readonly IWindow Window;
         private readonly DiscordPresenceHost Discord;
-        private IInputContext? Input = null;
 
         private AppRequest? Request = null;
         private AppSession? Session = null;
@@ -31,15 +27,7 @@ namespace TransportX.Player
         {
             Discord = new DiscordPresenceHost();
 
-            SdlWindowing.Use();
-
-            WindowOptions options = WindowOptions.Default with
-            {
-                API = GraphicsAPI.None,
-                VSync = false,
-                Title = "TransportX",
-            };
-            Window = Silk.NET.Windowing.Window.Create(options);
+            Window = new SdlWindow("TransportX", 1280, 720);
 
             Window.Load += OnLoad;
             Window.Update += OnUpdate;
@@ -55,7 +43,6 @@ namespace TransportX.Player
         public void Dispose()
         {
             Discord.Dispose();
-            Input?.Dispose();
             try
             {
                 Window.Dispose();
@@ -65,8 +52,6 @@ namespace TransportX.Player
 
         private void OnLoad()
         {
-            Input = Window.CreateInput();
-
             AppReference reference = AppReference.FromType<LauncherApp.Factory>();
             Request = new AppRequest(reference, IAppParameters.Empty);
         }
@@ -88,8 +73,6 @@ namespace TransportX.Player
 
             bool LoadApp(AppReference reference, IAppParameters parameters)
             {
-                if (Input is null) throw new InvalidOperationException();
-
                 PluginLoadContext? oldAppContext = Session?.AppHost.Context;
                 Session?.App.Dispose();
                 oldAppContext?.Unload();
@@ -109,7 +92,6 @@ namespace TransportX.Player
                 Platform platform = new()
                 {
                     Window = Window,
-                    Input = Input,
                 };
                 AppLoader loader = new(platform);
 
@@ -121,7 +103,7 @@ namespace TransportX.Player
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(ex.ToString(), "アプリケーション読込中にエラーが発生しました", MessageBoxFlags.Error);
+                    MessageBox.Show(ex.ToString(), "アプリケーション読込中にエラーが発生しました", SDL.MessageBoxFlags.Error);
                     return false;
                 }
 

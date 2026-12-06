@@ -2,68 +2,74 @@
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 
-using Silk.NET.Core.Native;
-using Silk.NET.SDL;
+using SDL3;
 
 namespace TransportX.Diagnostics
 {
     public static class MessageBox
     {
-        private static readonly Sdl Sdl = Sdl.GetApi();
-
-        public static unsafe void Show(string message, string? title = null, MessageBoxFlags flags = MessageBoxFlags.None, Silk.NET.Windowing.IWindow? window = null)
+        public static void Show(string message, string? title = null, SDL.MessageBoxFlags flags = default, IWindow? window = null)
         {
-            nint pWindow = window?.Native?.Sdl ?? nint.Zero;
-            Sdl.ShowSimpleMessageBox((uint)flags, title, message, (Window*)pWindow);
+            nint pWindow = window?.Handle ?? nint.Zero;
+            SDL.ShowSimpleMessageBox(flags, title ?? string.Empty, message, pWindow);
         }
 
-        public static unsafe bool Show(string message, ReadOnlySpan<Button> buttons, string? title, MessageBoxFlags flags, Silk.NET.Windowing.IWindow? window,
+        public static bool Show(string message, ReadOnlySpan<Button> buttons, string? title, SDL.MessageBoxFlags flags, IWindow? window,
             [MaybeNullWhen(false)] out Button result)
         {
-            byte* pMessage = (byte*)SilkMarshal.StringToPtr(message, NativeStringEncoding.UTF8);
-            byte* pTitle = (byte*)SilkMarshal.StringToPtr(title, NativeStringEncoding.UTF8);
-
-            Span<MessageBoxButtonData> rawButtons = stackalloc MessageBoxButtonData[buttons.Length];
-            for (int i = 0; i < buttons.Length; i++)
-            {
-                Button button = buttons[i];
-                byte* pText = (byte*)SilkMarshal.StringToPtr(button.Text, NativeStringEncoding.UTF8);
-                rawButtons[i] = new MessageBoxButtonData((uint)button.Flags, i + 1, pText);
-            }
+            int buttonStride = Marshal.SizeOf<SDL.MessageBoxButtonData>();
+            nint pButtons = buttons.Length == 0 ? nint.Zero : Marshal.AllocHGlobal(buttonStride * buttons.Length);
 
             try
             {
-                fixed (MessageBoxButtonData* pButtons = rawButtons)
+                for (int i = 0; i < buttons.Length; i++)
                 {
-                    nint pWindow = window?.Native?.Sdl ?? nint.Zero;
-                    MessageBoxData data = new((uint)flags, (Window*)pWindow, pTitle, pMessage, buttons.Length, pButtons);
-
-                    int buttonId = 0;
-                    Sdl.ShowMessageBox(ref data, ref buttonId);
-
-                    if (0 < buttonId)
+                    Button button = buttons[i];
+                    SDL.MessageBoxButtonData buttonData = new()
                     {
-                        result = buttons[buttonId - 1];
-                        return true;
-                    }
-                    else
-                    {
-                        result = default;
-                        return false;
-                    }
+                        Flags = button.Flags,
+                        ButtonID = i + 1,
+                        Text = button.Text,
+                    };
+                    Marshal.StructureToPtr(buttonData, pButtons + i * buttonStride, false);
+                }
+
+                SDL.MessageBoxData data = new()
+                {
+                    Flags = flags,
+                    Window = window?.Handle ?? nint.Zero,
+                    Title = title ?? string.Empty,
+                    Message = message,
+                    NumButtons = buttons.Length,
+                    Buttons = pButtons,
+                };
+
+                SDL.ShowMessageBox(in data, out int buttonId);
+
+                if (0 < buttonId && buttonId <= buttons.Length)
+                {
+                    result = buttons[buttonId - 1];
+                    return true;
+                }
+                else
+                {
+                    result = default;
+                    return false;
                 }
             }
             finally
             {
-                SilkMarshal.FreeString((nint)pMessage, NativeStringEncoding.UTF8);
-                SilkMarshal.FreeString((nint)pTitle, NativeStringEncoding.UTF8);
-
-                for (int i = 0; i < rawButtons.Length; i++)
+                if (pButtons != nint.Zero)
                 {
-                    SilkMarshal.FreeString((nint)rawButtons[i].Text, NativeStringEncoding.UTF8);
+                    for (int i = 0; i < buttons.Length; i++)
+                    {
+                        Marshal.DestroyStructure<SDL.MessageBoxButtonData>(pButtons + i * buttonStride);
+                    }
+                    Marshal.FreeHGlobal(pButtons);
                 }
             }
         }
@@ -72,9 +78,9 @@ namespace TransportX.Diagnostics
         public class Button
         {
             public string Text { get; }
-            public MessageBoxButtonFlags Flags { get; }
+            public SDL.MessageBoxButtonFlags Flags { get; }
 
-            public Button(string text, MessageBoxButtonFlags flags)
+            public Button(string text, SDL.MessageBoxButtonFlags flags)
             {
                 Text = text;
                 Flags = flags;

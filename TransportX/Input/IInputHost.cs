@@ -4,17 +4,18 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Silk.NET.Input;
-using Vortice.DirectInput;
-
 namespace TransportX.Input
 {
+    public readonly record struct JoystickInfo(Guid Guid, string Name, nint Handle);
+
     public interface IInputHost : IDisposable
     {
-        IInputContext SilkContext { get; }
-        IDirectInput8 DirectInput { get; }
+        IReadOnlyDictionary<Guid, JoystickInfo> JoystickDevices { get; }
 
-        IReadOnlyDictionary<Guid, JoystickState> JoystickStates { get; }
+        event Action<Key>? KeyDown;
+        event Action<Key>? KeyUp;
+        event MouseMoveEventHandler? MouseMove;
+        event MouseScrollEventHandler? MouseScroll;
 
         void RefreshDevices();
         void Tick(TimeSpan elapsed);

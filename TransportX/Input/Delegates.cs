@@ -5,12 +5,10 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Silk.NET.Input;
-
 namespace TransportX.Input
 {
-    public delegate void KeyEventHandler(IKeyboard keyboard);
+    public delegate void KeyEventHandler(KeyObserver observer);
 
-    public delegate void MouseScrollEventHandler(IMouse mouse, ScrollWheel delta);
-    public delegate void MouseMoveEventHandler(IMouse mouse, Vector2 delta);
+    public delegate void MouseScrollEventHandler(MouseState mouse, Vector2 delta);
+    public delegate void MouseMoveEventHandler(MouseState mouse, Vector2 delta);
 }

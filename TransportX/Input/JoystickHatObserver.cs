@@ -39,27 +39,26 @@ namespace TransportX.Input
             Disposing?.Invoke(this, EventArgs.Empty);
         }
 
-        internal void Update(int hatValue)
+        internal void Update(byte hatValue)
         {
-            if (hatValue == -1)
+            IsUp = (hatValue & 0x01) != 0;
+            IsRight = (hatValue & 0x02) != 0;
+            IsDown = (hatValue & 0x04) != 0;
+            IsLeft = (hatValue & 0x08) != 0;
+
+            int dirX = (IsRight ? 1 : 0) - (IsLeft ? 1 : 0);
+            int dirY = (IsDown ? 1 : 0) - (IsUp ? 1 : 0);
+
+            if (dirX != 0 && dirY != 0)
             {
-                X = 0;
-                Y = 0;
-                IsUp = false;
-                IsRight = false;
-                IsDown = false;
-                IsLeft = false;
+                const int diagonal = 70710;
+                X = dirX * diagonal;
+                Y = dirY * diagonal;
             }
             else
             {
-                float rad = hatValue * float.Pi / 18000;
-                X = (int)(float.Sin(rad) * 100000);
-                Y = (int)(-float.Cos(rad) * 100000);
-
-                IsUp = Y < -50000;
-                IsDown = 50000 < Y;
-                IsRight = 50000 < X;
-                IsLeft = X < -50000;
+                X = dirX * AxisMax;
+                Y = dirY * AxisMax;
             }
         }
 

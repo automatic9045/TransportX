@@ -114,7 +114,7 @@ namespace TransportX.Rendering.Pipelines
         {
             if (GraphicsClient.Surface is null) throw new InvalidOperationException();
 
-            SizeI size = new(Platform.Window.Size.X, Platform.Window.Size.Y);
+            SizeI size = Platform.Window.Size;
             ViewContext viewContext = camera.CreateViewContext(size);
 
             RenderPassContext context = new()

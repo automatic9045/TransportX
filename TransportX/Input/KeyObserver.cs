@@ -4,8 +4,6 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Silk.NET.Input;
-
 namespace TransportX.Input
 {
     public class KeyObserver : IDisposable
@@ -29,16 +27,16 @@ namespace TransportX.Input
             Disposing?.Invoke(this, EventArgs.Empty);
         }
 
-        internal void Press(IKeyboard keyboard)
+        internal void Press()
         {
             IsPressed = true;
-            Pressed?.Invoke(keyboard);
+            Pressed?.Invoke(this);
         }
 
-        internal void Release(IKeyboard keyboard)
+        internal void Release()
         {
             IsPressed = false;
-            Released?.Invoke(keyboard);
+            Released?.Invoke(this);
         }
     }
 }
