@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading.Tasks;
@@ -15,11 +16,13 @@ namespace TransportX.Physics
     {
         private readonly CollidableProperty<ColliderGroupHandle> Groups;
         private readonly CollidableProperty<ColliderMaterial> Materials;
+        private Simulation Simulation;
 
         public NarrowPhaseCallbacks(CollidableProperty<ColliderGroupHandle> groups, CollidableProperty<ColliderMaterial> materials)
         {
             Groups = groups;
             Materials = materials;
+            Simulation = null!;
         }
 
         public NarrowPhaseCallbacks()
@@ -29,6 +32,7 @@ namespace TransportX.Physics
 
         public void Initialize(Simulation simulation)
         {
+            Simulation = simulation;
             Groups.Initialize(simulation);
             Materials.Initialize(simulation);
         }
@@ -89,7 +93,50 @@ namespace TransportX.Physics
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool ConfigureContactManifold(int workerIndex, CollidablePair pair, int childIndexA, int childIndexB, ref ConvexContactManifold manifold)
         {
-            return true;
+            if (manifold.Count == 0 || Simulation is null) return true;
+
+            // 面接触
+            if ((manifold.Contact0.FeatureId & MeshReduction.FaceCollisionFlag) != 0) return true;
+
+            CollidableReference meshCollidable;
+            int triangleIndex;
+            if (pair.A.Mobility == CollidableMobility.Static)
+            {
+                meshCollidable = pair.A;
+                triangleIndex = childIndexA;
+            }
+            else if (pair.B.Mobility == CollidableMobility.Static)
+            {
+                meshCollidable = pair.B;
+                triangleIndex = childIndexB;
+            }
+            else
+            {
+                return true;
+            }
+
+            StaticReference staticRef = Simulation.Statics[meshCollidable.StaticHandle];
+            TypedIndex shapeIndex = staticRef.Shape;
+            if (shapeIndex.Type != Mesh.Id) return true;
+
+            ref Mesh mesh = ref Simulation.Shapes.GetShape<Mesh>(shapeIndex.Index);
+            if ((uint)triangleIndex >= (uint)mesh.Triangles.Length) return true;
+
+            ref Triangle triangle = ref mesh.Triangles[triangleIndex];
+            Vector3 ab = (triangle.B - triangle.A) * mesh.Scale;
+            Vector3 ac = (triangle.C - triangle.A) * mesh.Scale;
+            Vector3 localNormal = Vector3.Cross(ab, ac);
+            float lengthSquared = localNormal.LengthSquared();
+            if (lengthSquared < 1e-12f) return true;
+
+            localNormal /= float.Sqrt(lengthSquared);
+            Vector3 faceNormal = Vector3.Transform(localNormal, staticRef.Pose.Orientation);
+
+            if (float.Abs(faceNormal.Y) < 0.7f) return true;
+            if (0.995f < float.Abs(Vector3.Dot(manifold.Normal, faceNormal))) return true;
+
+            manifold.Count = 0;
+            return false;
         }
     }
 }
