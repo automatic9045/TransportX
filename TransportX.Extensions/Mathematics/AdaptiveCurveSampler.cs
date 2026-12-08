@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -106,9 +106,13 @@ namespace TransportX.Extensions.Mathematics
                 float deviationSquared = Vector3.DistanceSquared(middlePose.Position, middlePosition);
                 if (maxDeviationSquared < deviationSquared) return true;
 
-                float dot01 = float.Clamp(Vector3.Dot(pose0.Direction, pose1.Direction), -1, 1);
-                float dot0M = float.Clamp(Vector3.Dot(pose0.Direction, middlePose.Direction), -1, 1);
-                return dot01 < minCosAngle || dot0M < minCosAngle;
+                float directionDot01 = float.Clamp(Vector3.Dot(pose0.Direction, pose1.Direction), -1, 1);
+                float directionDot0M = float.Clamp(Vector3.Dot(pose0.Direction, middlePose.Direction), -1, 1);
+                if (directionDot01 < minCosAngle || directionDot0M < minCosAngle) return true;
+
+                float upDot01 = float.Clamp(Vector3.Dot(pose0.Up, pose1.Up), -1, 1);
+                float upDot0M = float.Clamp(Vector3.Dot(pose0.Up, middlePose.Up), -1, 1);
+                return upDot01 < minCosAngle || upDot0M < minCosAngle;
             }
 
             void Subdivide(float s0, float s1, Pose pose0, Pose pose1)
