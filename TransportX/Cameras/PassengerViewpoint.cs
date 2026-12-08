@@ -30,11 +30,21 @@ namespace TransportX.Cameras
             Presets = presets;
 
             SetPreset(0);
-            Tick(TimeSpan.Zero);
+            Tick(TimeSpan.Zero, default);
         }
 
-        public override void Tick(TimeSpan elapsed)
+        public override void Tick(TimeSpan elapsed, in ViewpointContext context)
         {
+            if (context.Rotate != Vector2.Zero)
+            {
+                Rotator.Rotate(1.5f * FieldOfView * context.Rotate);
+            }
+
+            if (context.Zoom != 0)
+            {
+                FieldOfView = float.Clamp(FieldOfView - float.Pi * 0.0125f * context.Zoom, MinFieldOfView, MaxFieldOfView);
+            }
+
             ViewpointPreset preset = Presets[PresetIndex];
 
             float pitch = float.Clamp(preset.Offset.Rotation.X + Rotator.Angle.X, -float.Pi * 0.499f, float.Pi * 0.499f);
@@ -45,16 +55,6 @@ namespace TransportX.Cameras
             Pose cameraOffset = new(preset.Offset.Translation, orientation);
 
             Locate(cameraOffset * Source.WorldPose);
-        }
-
-        public override void Rotate(Vector2 offset, SizeI clientSize)
-        {
-            Rotator.Rotate(1.5f * FieldOfView * offset, clientSize);
-        }
-
-        public override void Zoom(float delta)
-        {
-            FieldOfView = float.Clamp(FieldOfView - float.Pi * 0.0125f * delta, MinFieldOfView, MaxFieldOfView);
         }
 
         public override void NextPreset() => SetPreset(PresetIndex + 1);

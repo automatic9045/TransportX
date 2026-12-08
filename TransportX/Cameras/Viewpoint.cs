@@ -17,10 +17,7 @@ namespace TransportX.Cameras
         {
         }
 
-        public virtual void Tick(TimeSpan elapsed) { }
-        public virtual void Move(Vector2 offset, SizeI clientSize) { }
-        public virtual void Rotate(Vector2 offset, SizeI clientSize) { }
-        public virtual void Zoom(float delta) { }
+        public virtual void Tick(TimeSpan elapsed, in ViewpointContext context) { }
         public virtual void NextPreset() { }
         public virtual void PreviousPreset() { }
         public virtual void Reset() { }
@@ -69,9 +66,9 @@ namespace TransportX.Cameras
                 Update(InitialAngle);
             }
 
-            public void Rotate(Vector2 velocity, SizeI clientSize)
+            public void Rotate(Vector2 velocity)
             {
-                Vector2 angle = Angle + new Vector2(-velocity.Y / int.Max(1, clientSize.Height), -velocity.X / int.Max(1, clientSize.Width));
+                Vector2 angle = Angle + new Vector2(-velocity.Y, -velocity.X);
                 Update(angle);
             }
 

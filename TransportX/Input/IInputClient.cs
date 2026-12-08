@@ -16,6 +16,7 @@ namespace TransportX.Input
         event MouseMoveEventHandler? MouseMove;
 
         KeyObserver ObserveKey(Key key);
+        MouseButtonObserver ObserveMouseButton(MouseButton button);
         JoystickButtonObserver ObserveJoystickButton(Guid deviceGuid, int buttonIndex);
         JoystickAxisObserver ObserveJoystickAxis(Guid deviceGuid, int axisIndex);
         JoystickHatObserver ObserveJoystickHat(Guid deviceGuid, int hatIndex);

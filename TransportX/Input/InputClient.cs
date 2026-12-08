@@ -17,6 +17,7 @@ namespace TransportX.Input
         private readonly IInputHost InputHost;
 
         private readonly ConcurrentDictionary<Key, List<KeyObserver>> Keys = new();
+        private readonly ConcurrentDictionary<MouseButton, List<MouseButtonObserver>> MouseButtons = new();
         private readonly List<JoystickButtonObserver> JoystickButtons = [];
         private readonly List<JoystickAxisObserver> JoystickAxes = [];
         private readonly List<JoystickHatObserver> JoystickHats = [];
@@ -33,6 +34,8 @@ namespace TransportX.Input
 
             InputHost.KeyDown += OnKeyDown;
             InputHost.KeyUp += OnKeyUp;
+            InputHost.MouseButtonDown += OnMouseButtonDown;
+            InputHost.MouseButtonUp += OnMouseButtonUp;
             InputHost.MouseMove += OnMouseMove;
             InputHost.MouseScroll += OnMouseScroll;
         }
@@ -59,6 +62,28 @@ namespace TransportX.Input
             }
         }
 
+        private void OnMouseButtonDown(MouseButton button)
+        {
+            if (MouseButtons.TryGetValue(button, out List<MouseButtonObserver>? list))
+            {
+                foreach (MouseButtonObserver observer in list)
+                {
+                    observer.Press();
+                }
+            }
+        }
+
+        private void OnMouseButtonUp(MouseButton button)
+        {
+            if (MouseButtons.TryGetValue(button, out List<MouseButtonObserver>? list))
+            {
+                foreach (MouseButtonObserver observer in list)
+                {
+                    observer.Release();
+                }
+            }
+        }
+
         private void OnMouseScroll(MouseState mouse, Vector2 delta)
         {
             MouseScroll?.Invoke(mouse, delta);
@@ -75,6 +100,16 @@ namespace TransportX.Input
             observer.Disposing += (sender, e) => Keys[key].Remove(observer);
 
             List<KeyObserver> list = Keys.GetOrAdd(key, []);
+            list.Add(observer);
+            return observer;
+        }
+
+        public MouseButtonObserver ObserveMouseButton(MouseButton button)
+        {
+            MouseButtonObserver observer = new(button);
+            observer.Disposing += (sender, e) => MouseButtons[button].Remove(observer);
+
+            List<MouseButtonObserver> list = MouseButtons.GetOrAdd(button, []);
             list.Add(observer);
             return observer;
         }

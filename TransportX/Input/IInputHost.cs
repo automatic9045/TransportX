@@ -14,6 +14,8 @@ namespace TransportX.Input
 
         event Action<Key>? KeyDown;
         event Action<Key>? KeyUp;
+        event Action<MouseButton>? MouseButtonDown;
+        event Action<MouseButton>? MouseButtonUp;
         event MouseMoveEventHandler? MouseMove;
         event MouseScrollEventHandler? MouseScroll;
 

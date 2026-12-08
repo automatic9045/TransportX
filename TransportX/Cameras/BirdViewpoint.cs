@@ -32,7 +32,7 @@ namespace TransportX.Cameras
             };
             Rotator.Reset();
 
-            Tick(TimeSpan.Zero);
+            Tick(TimeSpan.Zero, default);
         }
 
         public BirdViewpoint(IWorldObject source, SixDoF offset, float initialDistance, Vector2 initialAngle, float fieldOfView = float.Pi / 4)
@@ -40,19 +40,19 @@ namespace TransportX.Cameras
         {
         }
 
-        public override void Tick(TimeSpan elapsed)
+        public override void Tick(TimeSpan elapsed, in ViewpointContext context)
         {
+            if (context.Rotate != Vector2.Zero)
+            {
+                Rotator.Rotate(-1.5f * Translator.ZoomRatio * context.Rotate);
+            }
+
+            if (context.Zoom != 0)
+            {
+                Translator.Zoom(context.Zoom);
+            }
+
             Locate(Translator.TranslationPose * Rotator.RotationPose * Offset * Source.WorldPose);
-        }
-
-        public override void Rotate(Vector2 offset, SizeI clientSize)
-        {
-            Rotator.Rotate(-1.5f * Translator.ZoomRatio * offset, clientSize);
-        }
-
-        public override void Zoom(float delta)
-        {
-            Translator.Zoom(delta);
         }
 
         public override void Reset()

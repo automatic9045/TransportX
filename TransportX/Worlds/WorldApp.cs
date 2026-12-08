@@ -198,7 +198,8 @@ namespace TransportX.Worlds
 
             World.Tick(elapsed);
 
-            Viewpoints.Current.Tick(elapsed);
+            ViewpointContext viewpointContext = ViewpointInput.Consume();
+            Viewpoints.Current.Tick(elapsed, viewpointContext);
             SyncCamera();
             World.Camera.Tick(elapsed);
         }

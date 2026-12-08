@@ -20,6 +20,8 @@ namespace TransportX.Input
 
         public event Action<Key>? KeyDown;
         public event Action<Key>? KeyUp;
+        public event Action<MouseButton>? MouseButtonDown;
+        public event Action<MouseButton>? MouseButtonUp;
         public event MouseMoveEventHandler? MouseMove;
         public event MouseScrollEventHandler? MouseScroll;
 
@@ -120,6 +122,14 @@ namespace TransportX.Input
 
                 case SDL.EventType.KeyUp:
                     KeyUp?.Invoke((Key)(int)e.Key.Scancode);
+                    break;
+
+                case SDL.EventType.MouseButtonDown:
+                    MouseButtonDown?.Invoke((MouseButton)e.Button.Button);
+                    break;
+
+                case SDL.EventType.MouseButtonUp:
+                    MouseButtonUp?.Invoke((MouseButton)e.Button.Button);
                     break;
 
                 case SDL.EventType.MouseMotion:

@@ -63,8 +63,13 @@ namespace TransportX.Cameras
                 current = Free;
             }
 
+            if (Current is not null && Current != current)
+            {
+                Current.Tick(TimeSpan.Zero, default);
+            }
+
             Current = current;
-            Current.Tick(TimeSpan.Zero);
+            Current.Tick(TimeSpan.Zero, default);
             Updated?.Invoke();
         }
     }

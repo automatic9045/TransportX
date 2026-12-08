@@ -5,7 +5,7 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Mathematics;
+using TransportX.Spatial;
 
 namespace TransportX.Cameras
 {
@@ -23,36 +23,39 @@ namespace TransportX.Cameras
         public void Locate(CameraPose cameraPose)
         {
             Rotator.Update(cameraPose.Angle);
-            Spatial.WorldPose worldPose = new(cameraPose.Chunk, new Pose(cameraPose.Position, Rotator.Rotation));
+            WorldPose worldPose = new(cameraPose.Chunk, new Pose(cameraPose.Position, Rotator.Rotation));
             Locate(worldPose);
         }
 
-        public override void Move(Vector2 offset, SizeI clientSize)
+        public override void Tick(TimeSpan elapsed, in ViewpointContext context)
         {
-            Vector2 amount = 0.1f * new Vector2(-offset.X, offset.Y);
+            if (context.Rotate != Vector2.Zero)
+            {
+                Rotator.Rotate(1.5f * FieldOfView * context.Rotate);
+                WorldPose worldPose = WorldPose.ChangePose(new Pose(WorldPose.Pose.Position, Rotator.Rotation));
+                Locate(worldPose);
+            }
 
-            Vector3 right = Vector3.Transform(Vector3.UnitX, WorldPose.Pose.Orientation);
-            Vector3 forward = Vector3.Transform(Vector3.UnitZ, WorldPose.Pose.Orientation);
-            right.Y = forward.Y = 0;
+            if (context.Pan.HasValue && context.Pan.Value != Vector2.Zero)
+            {
+                Vector2 amount = 72 * new Vector2(-context.Pan.Value.X, context.Pan.Value.Y);
 
-            right = Vector3.Normalize(right);
-            forward = Vector3.Normalize(forward);
+                Vector3 right = Vector3.Transform(Vector3.UnitX, WorldPose.Pose.Orientation);
+                Vector3 forward = Vector3.Transform(Vector3.UnitZ, WorldPose.Pose.Orientation);
+                right.Y = forward.Y = 0;
 
-            Vector3 r = right * amount.X + forward * amount.Y;
-            Spatial.WorldPose worldPose = WorldPose * new Pose(r);
-            Locate(worldPose);
-        }
+                right = Vector3.Normalize(right);
+                forward = Vector3.Normalize(forward);
 
-        public override void Rotate(Vector2 offset, SizeI clientSize)
-        {
-            Rotator.Rotate(1.5f * FieldOfView * offset, clientSize);
-            Spatial.WorldPose worldPose = WorldPose.ChangePose(new Pose(WorldPose.Pose.Position, Rotator.Rotation));
-            Locate(worldPose);
-        }
+                Vector3 r = right * amount.X + forward * amount.Y;
+                WorldPose worldPose = WorldPose * new Pose(r);
+                Locate(worldPose);
+            }
 
-        public override void Zoom(float delta)
-        {
-            Move(new Pose(0, 0, 2f * delta));
+            if (context.Zoom != 0)
+            {
+                Move(new Pose(0, 0, 2 * context.Zoom));
+            }
         }
 
         public override void Reset()
@@ -63,7 +66,7 @@ namespace TransportX.Cameras
             {
                 Y = 10,
             };
-            Spatial.WorldPose worldPose = WorldPose.ChangePose(new Pose(position, Rotator.Rotation));
+            WorldPose worldPose = WorldPose.ChangePose(new Pose(position, Rotator.Rotation));
             Locate(worldPose);
         }
     }
