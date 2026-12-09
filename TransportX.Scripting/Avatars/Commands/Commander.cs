@@ -17,6 +17,7 @@ namespace TransportX.Scripting.Avatars.Commands
         public Components Components { get; }
         public Debug Debug { get; }
         public Input Input { get; }
+        public Lights Lights { get; }
         public Models Models { get; }
         public CommonCommands.Signals Signals { get; }
         public Sounds Sounds { get; }
@@ -34,6 +35,7 @@ namespace TransportX.Scripting.Avatars.Commands
             Components = new Components(avatar);
             Debug = new Debug(avatar);
             Input = new Input(avatar, Signals);
+            Lights = new Lights(avatar);
             Models = new Models(avatar);
             Sounds = new Sounds(avatar);
             Spec = new Spec(avatar);
@@ -50,6 +52,7 @@ namespace TransportX.Scripting.Avatars.Commands
             Signals = parent.Signals;
             Debug = parent.Debug;
             Input = parent.Input;
+            Lights = parent.Lights;
             Models = parent.Models;
             Sounds = parent.Sounds;
             Spec = parent.Spec;
