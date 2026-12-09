@@ -65,9 +65,10 @@ namespace TransportX.Rendering
 
         public unsafe void Draw(in InstancedDrawContext context, Material renderMaterial)
         {
-            Span<SDL.GPUBufferBinding> vertexBindings = stackalloc SDL.GPUBufferBinding[2];
-            vertexBindings[0] = new SDL.GPUBufferBinding { Buffer = VertexBuffer.Handle, Offset = 0 };
-            vertexBindings[1] = new SDL.GPUBufferBinding { Buffer = context.DrawContext.InstanceBuffer.Handle, Offset = 0 };
+            Span<SDL.GPUBufferBinding> vertexBindings = [
+                new SDL.GPUBufferBinding { Buffer = VertexBuffer.Handle, Offset = 0 },
+                new SDL.GPUBufferBinding { Buffer = context.DrawContext.InstanceBuffer.Handle, Offset = 0 },
+            ];
             SDL.BindGPUVertexBuffers(context.DrawContext.RenderPass.Handle, 0, vertexBindings, 2);
 
             SDL.GPUBufferBinding indexBinding = new() { Buffer = IndexBuffer.Handle, Offset = 0 };
@@ -97,13 +98,16 @@ namespace TransportX.Rendering
                     nint samplerHandle = context.DrawContext.MaterialSampler.Handle;
                     nint dummyHandle = context.DrawContext.DummyTexture.Handle;
 
-                    Span<SDL.GPUTextureSamplerBinding> bindings = stackalloc SDL.GPUTextureSamplerBinding[4];
-                    bindings[0] = new SDL.GPUTextureSamplerBinding { Texture = renderMaterial.BaseColorTexture.Texture?.Handle ?? dummyHandle, Sampler = samplerHandle };
-                    bindings[1] = new SDL.GPUTextureSamplerBinding { Texture = renderMaterial.NormalTexture.Texture?.Handle ?? dummyHandle, Sampler = samplerHandle };
-                    bindings[2] = new SDL.GPUTextureSamplerBinding { Texture = renderMaterial.ORMTexture.Texture?.Handle ?? dummyHandle, Sampler = samplerHandle };
-                    bindings[3] = new SDL.GPUTextureSamplerBinding { Texture = renderMaterial.EmissiveTexture.Texture?.Handle ?? dummyHandle, Sampler = samplerHandle };
+                    Span<SDL.GPUTextureSamplerBinding> bindings = [
+                        new SDL.GPUTextureSamplerBinding { Texture = renderMaterial.BaseColorTexture.Texture?.Handle ?? dummyHandle, Sampler = samplerHandle },
+                        new SDL.GPUTextureSamplerBinding { Texture = renderMaterial.NormalTexture.Texture?.Handle ?? dummyHandle, Sampler = samplerHandle },
+                        new SDL.GPUTextureSamplerBinding { Texture = renderMaterial.ORMTexture.Texture?.Handle ?? dummyHandle, Sampler = samplerHandle },
+                        new SDL.GPUTextureSamplerBinding { Texture = renderMaterial.EmissiveTexture.Texture?.Handle ?? dummyHandle, Sampler = samplerHandle },
+                    ];
                     SDL.BindGPUFragmentSamplers(context.DrawContext.RenderPass.Handle, MainShaderSlots.PixelTextures.BaseColor, bindings, 4);
                 }
+
+                context.DrawContext.LightBufferWorkaround?.BindPerDraw(context.DrawContext.RenderPass, MainShaderSlots.PixelStorageBuffers.Lights);
             }
 
             SDL.DrawGPUIndexedPrimitives(context.DrawContext.RenderPass.Handle, IndexCount, (uint)context.InstanceCount, 0, 0, (uint)context.InstanceOffset);

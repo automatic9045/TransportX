@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using SDL3;
 using Vortice.Mathematics;
 
+using TransportX.Bodies;
 using TransportX.Rendering.Backend;
 using TransportX.Rendering.Backend.SDL;
 using TransportX.Spatial;
@@ -25,6 +26,7 @@ namespace TransportX.Rendering.Pipelines
         private readonly Dictionary<PipelineKey, GPUGraphicsPipeline> PipelineCache = [];
 
         protected readonly RenderQueue RenderQueue = new();
+        protected readonly LightQueue LightQueue = new();
 
         private uint MaxAnisotropy;
         protected GPUSampler Sampler { get; private set; }
@@ -163,40 +165,42 @@ namespace TransportX.Rendering.Pipelines
 
             Matrix4x4 viewProjection = context.ViewContext.View * context.ViewContext.Projection;
 
+            Matrix4x4 cullingViewProjection = viewProjection;
+            if (reflect) cullingViewProjection *= Matrix4x4.CreateScale(-1, 1, 1);
+            FrustumCullingVolume culler = new(new BoundingFrustum(cullingViewProjection));
+
+            LightQueue.SubmitLights(context.ViewContext, culler, world.Chunks, world.Bodies, context.Options.DrawChunkCount);
+            int lightCount = LightQueue.Upload(Resources.Context.Device, Resources.Context.CommandBuffer, Resources.LightBuffer);
+            LightQueue.Clear();
+
             SceneConstants sceneConstants = new()
             {
                 ViewProjection = Matrix4x4.Transpose(viewProjection),
                 CameraPosition = context.ViewContext.WorldPose.Pose.Position,
+                LightCount = (uint)lightCount,
                 LightColor = world.DirectionalLight.Color.ToLinear(),
+                IBLIntensity = world.DefaultEnvironment.IBL.Intensity,
                 LightDirection = world.DirectionalLight.Direction,
                 LightIntensity = world.DirectionalLight.Intensity * 0.001f,
                 PassFlags = (uint)context.Flags,
                 OutputMode = (uint)context.OutputMode,
                 ViewportSizeInverse = new Vector2(1f / context.ViewportSize.Width, 1f / context.ViewportSize.Height),
+                IBLSaturation = world.DefaultEnvironment.IBL.Saturation,
             };
             SceneConstants backgroundSceneConstants = sceneConstants with
             {
+                LightCount = 0,
                 PassFlags = (uint)(context.Flags | RenderPassFlags.DisableShadows | RenderPassFlags.InfiniteDepth),
-            };
-
-            EnvironmentConstants environmentConstants = new()
-            {
-                IBLIntensity = world.DefaultEnvironment.IBL.Intensity,
-                IBLSaturation = world.DefaultEnvironment.IBL.Saturation,
             };
 
             // 1. Background pass (Clear color + Clear depth)
             RenderQueue.SubmitBackground(Resources.Context.Device, context.ViewContext, world.BackgroundModels, context.Purpose);
-            ExecutePass(context, pipeline, postBuffer, isDeferred, clearColor: true, backgroundSceneConstants, environmentConstants);
+            ExecutePass(context, pipeline, postBuffer, isDeferred, clearColor: true, backgroundSceneConstants);
 
             // 2. Main scene pass (Load color + Clear depth)
-            Matrix4x4 cullingViewProjection = viewProjection;
-            if (reflect) cullingViewProjection *= Matrix4x4.CreateScale(-1, 1, 1);
-            FrustumCullingVolume culler = new(new BoundingFrustum(cullingViewProjection));
-
             RenderQueue.SubmitChunks(Resources.Context.Device, context.ViewContext, culler, world.Chunks, RenderLayer.Normal, context.Purpose, context.Options.DrawChunkCount);
             RenderQueue.SubmitBodies(Resources.Context.Device, context.ViewContext, culler, world.Bodies, RenderLayer.Normal, context.Purpose);
-            ExecutePass(context, pipeline, postBuffer, isDeferred, clearColor: false, sceneConstants, environmentConstants);
+            ExecutePass(context, pipeline, postBuffer, isDeferred, clearColor: false, sceneConstants);
         }
 
         private unsafe void ExecutePass(
@@ -205,8 +209,7 @@ namespace TransportX.Rendering.Pipelines
             PostProcessingBuffer? postBuffer,
             bool isDeferred,
             bool clearColor,
-            in SceneConstants sceneConstants,
-            in EnvironmentConstants environmentConstants)
+            in SceneConstants sceneConstants)
         {
             GPUCommandBuffer cmd = Resources.Context.CommandBuffer;
 
@@ -276,11 +279,9 @@ namespace TransportX.Rendering.Pipelines
             });
 
             SceneConstants localScene = sceneConstants;
-            EnvironmentConstants localEnv = environmentConstants;
             CSMSamplingConstants localCsm = Resources.Context.Shadow.Constants;
 
             SDL.PushGPUVertexUniformData(cmd.Handle, MainShaderSlots.VertexConstants.Scene, (nint)(&localScene), (uint)sizeof(SceneConstants));
-            SDL.PushGPUFragmentUniformData(cmd.Handle, MainShaderSlots.PixelConstants.Environment, (nint)(&localEnv), (uint)sizeof(EnvironmentConstants));
             SDL.PushGPUFragmentUniformData(cmd.Handle, MainShaderSlots.PixelConstants.Scene, (nint)(&localScene), (uint)sizeof(SceneConstants));
             SDL.PushGPUFragmentUniformData(cmd.Handle, MainShaderSlots.PixelConstants.CSMSampling, (nint)(&localCsm), (uint)sizeof(CSMSamplingConstants));
 
@@ -309,6 +310,7 @@ namespace TransportX.Rendering.Pipelines
                 },
             ];
             SDL.BindGPUFragmentSamplers(renderPass.Handle, MainShaderSlots.PixelTextures.EnvironmentIBL, auxBindings, 4);
+            Resources.LightBuffer.Bind(renderPass, MainShaderSlots.PixelStorageBuffers.Lights);
 
             RenderQueue.Render(new DrawContext()
             {
@@ -317,6 +319,7 @@ namespace TransportX.Rendering.Pipelines
                 InstanceBuffer = Resources.InstanceBuffer.Buffer,
                 MaterialSampler = Sampler,
                 DummyTexture = Resources.DummyTexture,
+                LightBufferWorkaround = Resources.LightBuffer as D3D12LightBufferWorkaround,
                 BindMaterial = true,
             });
 

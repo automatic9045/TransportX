@@ -212,11 +212,6 @@ namespace TransportX.Rendering.Pipelines
             GPUDevice device = Resources.Context.Device;
             GPUCommandBuffer cmd = Resources.Context.CommandBuffer;
 
-            EnvironmentConstants envConstants = new()
-            {
-                IBLIntensity = 0,
-                IBLSaturation = world.DefaultEnvironment.IBL.Saturation,
-            };
             CSMSamplingConstants csmConstants = Resources.Context.Shadow.Constants;
 
             Vector3 cameraPosition = cameraWorldPose.Pose.Position;
@@ -304,18 +299,20 @@ namespace TransportX.Rendering.Pipelines
                     ViewProjection = Matrix4x4.Transpose(view * projection),
                     CameraPosition = cameraPosition,
                     LightColor = world.DirectionalLight.Color.ToLinear(),
+                    IBLIntensity = 0,
                     LightDirection = world.DirectionalLight.Direction,
                     LightIntensity = world.DirectionalLight.Intensity * 0.001f,
                     PassFlags = (uint)RenderPassFlags.DisableShadows,
                     OutputMode = (uint)RenderPassOutputMode.Forward,
                     ViewportSizeInverse = new Vector2(1 / float.Max(1, viewportSize.Width), 1 / float.Max(1, viewportSize.Height)),
+                    IBLSaturation = world.DefaultEnvironment.IBL.Saturation,
                 };
 
                 SDL.PushGPUVertexUniformData(cmd.Handle, MainShaderSlots.VertexConstants.Scene, (nint)(&sceneConstants), (uint)sizeof(SceneConstants));
-                SDL.PushGPUFragmentUniformData(cmd.Handle, MainShaderSlots.PixelConstants.Environment, (nint)(&envConstants), (uint)sizeof(EnvironmentConstants));
                 SDL.PushGPUFragmentUniformData(cmd.Handle, MainShaderSlots.PixelConstants.Scene, (nint)(&sceneConstants), (uint)sizeof(SceneConstants));
                 SDL.PushGPUFragmentUniformData(cmd.Handle, MainShaderSlots.PixelConstants.CSMSampling, (nint)(&csmConstants), (uint)sizeof(CSMSamplingConstants));
                 SDL.BindGPUFragmentSamplers(renderPass.Handle, MainShaderSlots.PixelTextures.EnvironmentIBL, auxBindings, 4);
+                Resources.LightBuffer.Bind(renderPass, MainShaderSlots.PixelStorageBuffers.Lights);
 
                 RenderQueue.Render(new DrawContext()
                 {
@@ -324,6 +321,7 @@ namespace TransportX.Rendering.Pipelines
                     InstanceBuffer = Resources.InstanceBuffer.Buffer,
                     MaterialSampler = TextureSampler,
                     DummyTexture = Resources.DummyTexture,
+                    LightBufferWorkaround = Resources.LightBuffer as D3D12LightBufferWorkaround,
                     BindMaterial = true,
                 });
 

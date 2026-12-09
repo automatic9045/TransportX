@@ -10,6 +10,8 @@ using TransportX.Rendering.Backend;
 using TransportX.Rendering.Backend.SDL;
 using TransportX.Spatial;
 
+using Vortice.Mathematics;
+
 namespace TransportX.Rendering.Pipelines
 {
     public static class SceneSubmitter
@@ -83,6 +85,75 @@ namespace TransportX.Rendering.Pipelines
                 };
                 body.Draw(drawContext, culler);
             }
+        }
+
+        public static void SubmitLights<TCuller>(this LightQueue lightQueue, in ViewContext viewContext, in TCuller culler,
+            ChunkCollection chunks, IReadOnlyList<RigidBody> bodies, int drawChunkCount)
+            where TCuller : struct, ICullingVolume
+        {
+            ChunkIndex cameraChunk = viewContext.WorldPose.Chunk;
+            Vector3 cameraPos = viewContext.WorldPose.Pose.Position;
+
+            for (int dx = -drawChunkCount; dx <= drawChunkCount; dx++)
+            {
+                for (int dz = -drawChunkCount; dz <= drawChunkCount; dz++)
+                {
+                    ChunkIndex index = new(cameraChunk.X + dx, cameraChunk.Z + dz);
+                    if (!chunks.TryGetValue(index, out Chunk? chunk) || chunk.Lights.Count == 0) continue;
+
+                    Vector3 chunkOffset = (chunk.Index - cameraChunk).Position;
+                    foreach (Light light in chunk.Lights)
+                    {
+                        Quaternion orientation = light is SpotLight spot ? spot.Pose.Orientation : Quaternion.Identity;
+                        TrySubmitLight(lightQueue, light, light.Position + chunkOffset, orientation, cameraPos, culler);
+                    }
+                }
+            }
+
+            for (int i = 0; i < bodies.Count; i++)
+            {
+                RigidBody body = bodies[i];
+                if (body.Lights.Count == 0) continue;
+
+                Vector3 chunkOffset = (body.WorldPose.Chunk - cameraChunk).Position;
+                Pose bodyPose = body.WorldPose.Pose;
+                foreach (Light light in body.Lights)
+                {
+                    Vector3 position = bodyPose.Position + Vector3.Transform(light.Position, bodyPose.Orientation) + chunkOffset;
+                    Quaternion orientation = light is SpotLight spot ? bodyPose.Orientation * spot.Pose.Orientation : Quaternion.Identity;
+                    TrySubmitLight(lightQueue, light, position, orientation, cameraPos, culler);
+                }
+            }
+        }
+
+        private static void TrySubmitLight<TCuller>(LightQueue lightQueue, Light light, Vector3 position, Quaternion orientation, Vector3 cameraPos, in TCuller culler)
+            where TCuller : struct, ICullingVolume
+        {
+            if (!light.IsEnabled || light.Intensity <= 0 || light.Range <= 0) return;
+
+            Vector3 extent = new(light.Range);
+            if (!culler.Intersects(new BoundingBox(position - extent, position + extent))) return;
+
+            LightData data = new()
+            {
+                Position = position,
+                Range = light.Range,
+                Color = light.Color * light.Intensity * 0.001f,
+                Type = LightData.TypePoint,
+            };
+
+            if (light is SpotLight spot)
+            {
+                float innerAngle = spot.InnerConeAngle;
+                float outerAngle = float.Max(innerAngle, spot.OuterConeAngle);
+                data.Type = LightData.TypeSpot;
+                data.Direction = Vector3.Normalize(Vector3.Transform(Vector3.UnitZ, orientation));
+                data.InnerConeCos = float.Cos(innerAngle);
+                data.OuterConeCos = float.Cos(outerAngle);
+            }
+
+            float distanceSq = Vector3.DistanceSquared(cameraPos, position);
+            lightQueue.Submit(data, distanceSq);
         }
     }
 }

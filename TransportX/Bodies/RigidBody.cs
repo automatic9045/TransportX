@@ -14,6 +14,7 @@ namespace TransportX.Bodies
     public class RigidBody : WorldObject, IMovable, IDisposable
     {
         public BodyStructure Structure { get; }
+        public List<Light> Lights { get; } = [];
 
         public Vector3 Velocity => Structure.RootModel is null ? Vector3.NaN
             : Structure.RootModel is BodyTransformedModel bodyModel ? bodyModel.Velocity : Vector3.Zero;

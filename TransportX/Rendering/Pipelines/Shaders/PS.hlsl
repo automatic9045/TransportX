@@ -17,6 +17,20 @@ SamplerComparisonState ShadowSampler : register(s6, space2);
 TextureCube IrradianceIBLTexture : register(t7, space2);
 SamplerState IrradianceIBLSampler : register(s7, space2);
 
+struct LightData
+{
+    float3 Position;
+    float Range;
+    float3 Color;
+    uint Type;
+    float3 Direction;
+    float InnerConeCos;
+    float OuterConeCos;
+    float3 _Padding;
+};
+
+StructuredBuffer<LightData> Lights : register(t8, space2);
+
 cbuffer MaterialBuffer : register(b0, space3)
 {
     float4 BaseColor;
@@ -30,28 +44,23 @@ cbuffer MaterialBuffer : register(b0, space3)
     float3 _Padding1;
 }
 
-cbuffer EnvironmentBuffer : register(b1, space3)
-{
-    float IBLIntensity;
-    float IBLSaturation;
-    float2 _Padding2;
-}
-
-cbuffer SceneBuffer : register(b2, space3)
+cbuffer SceneBuffer : register(b1, space3)
 {
     float4x4 ViewProjection;
     float3 CameraPosition;
-    float _Padding3;
+    uint LightCount;
     float3 LightColor;
-    float _Padding4;
+    float IBLIntensity;
     float3 LightDirection;
     float LightIntensity;
     uint PassFlags;
     uint OutputMode;
     float2 ViewportSizeInverse;
+    float IBLSaturation;
+    float3 _Padding2;
 }
 
-cbuffer CSMSamplingBuffer : register(b3, space3)
+cbuffer CSMSamplingBuffer : register(b2, space3)
 {
     float4x4 LightViewProjection0;
     float4x4 LightViewProjection1;
@@ -136,6 +145,25 @@ float GeometrySmith(float nDotV, float nDotL, float roughness)
     float geometryLight = GeometrySchlickGGX(nDotL, roughness);
 
     return geometryLight * geometryView;
+}
+
+float3 EvaluateDirectLight(float3 normal, float3 v, float3 l, float nDotV, float3 baseColor, float3 baseReflectivity, float roughness, float metallic)
+{
+    float nDotL = max(dot(normal, l), 0.0);
+    if (nDotL <= 0.0)
+        return float3(0.0, 0.0, 0.0);
+
+    float3 h = normalize(v + l);
+    float vDotH = max(dot(v, h), 0.0);
+
+    float d = DistributionGGX(normal, h, roughness);
+    float g = GeometrySmith(nDotV, nDotL, roughness);
+    float3 f = FresnelSchlick(vDotH, baseReflectivity);
+
+    float3 specular = d * g * f / (4.0 * nDotV * nDotL + 0.0001);
+    float3 diffuseRatio = (float3(1.0, 1.0, 1.0) - f) * (1.0 - metallic);
+
+    return (diffuseRatio * baseColor / PI + specular) * nDotL;
 }
 
 float InterleavedGradientNoise(float2 screenPos)
@@ -330,24 +358,12 @@ PS_OUT main(PS_IN input)
 
     float3 v = normalize(CameraPosition - input.WorldPosition); // View
     float3 l = normalize(-LightDirection); // Light
-    float3 h = normalize(v + l); // Half
     float3 r = reflect(-v, normal); // Reflection (for IBL)
 
     float nDotV = max(dot(normal, v), 0.0);
-    float nDotL = max(dot(normal, l), 0.0);
-    float vDotH = max(dot(v, h), 0.0);
 
     float3 baseReflectivity = float3(0.04, 0.04, 0.04);
     baseReflectivity = lerp(baseReflectivity, baseColor.rgb, metallic);
-
-    float d = DistributionGGX(normal, h, roughness);
-    float g = GeometrySmith(nDotV, nDotL, roughness);
-    float3 f = FresnelSchlick(vDotH, baseReflectivity);
-
-    float3 specular = d * g * f / (4.0 * nDotV * nDotL + 0.0001);
-
-    float3 specularRatio = f;
-    float3 diffuseRatio = (float3(1.0, 1.0, 1.0) - specularRatio) * (1.0 - metallic);
 
     float shadow = 1.0;
     if ((PassFlags & PASSFLAGS_DISABLESHADOWS) == 0)
@@ -355,7 +371,39 @@ PS_OUT main(PS_IN input)
         shadow = CalculateShadow(input.WorldPosition, geometricNormal, LightDirection, input.ViewDepth, input.Position.xy);
     }
 
-    float3 radianceOutUnshadowed = (diffuseRatio * baseColor.rgb / PI + specular) * LightColor * LightIntensity * nDotL;
+    float3 radianceOutUnshadowed = EvaluateDirectLight(normal, v, l, nDotV, baseColor.rgb, baseReflectivity, roughness, metallic) * LightColor * LightIntensity;
+
+    float3 localLighting = float3(0.0, 0.0, 0.0);
+    for (uint i = 0; i < LightCount; ++i)
+    {
+        LightData light = Lights[i];
+        float3 toLight = light.Position - input.WorldPosition;
+        float distSq = dot(toLight, toLight);
+        float rangeSq = light.Range * light.Range;
+        if (rangeSq <= distSq)
+            continue;
+
+        float dist = sqrt(max(distSq, 0.000001));
+        float3 lightDir = toLight / dist;
+
+        float ratio = dist / light.Range;
+        float ratio2 = ratio * ratio;
+        float window = saturate(1.0 - ratio2 * ratio2);
+        float attenuation = (window * window) / max(distSq, 0.01);
+
+        if (light.Type == 1u)
+        {
+            float cosTheta = dot(-lightDir, light.Direction);
+            float denom = max(light.InnerConeCos - light.OuterConeCos, 0.0001);
+            float spotT = saturate((cosTheta - light.OuterConeCos) / denom);
+            attenuation *= spotT * spotT * (3.0 - 2.0 * spotT);
+        }
+
+        if (attenuation <= 0.0)
+            continue;
+
+        localLighting += EvaluateDirectLight(normal, v, lightDir, nDotV, baseColor.rgb, baseReflectivity, roughness, metallic) * light.Color * attenuation;
+    }
 
     float3 diffuseIBLRatio = (1.0 - FresnelSchlickRoughness(nDotV, baseReflectivity, roughness)) * (1.0 - metallic);
 
@@ -375,7 +423,7 @@ PS_OUT main(PS_IN input)
     float3 specularIBL = prefilteredColor * (baseReflectivity * envBRDF.x + envBRDF.y);
 
     float3 ambient = (diffuseIBLRatio * diffuseIBL + specularIBL) * occlusion * IBLIntensity;
-    float3 ambientPlusEmissive = ambient + emissive;
+    float3 ambientPlusEmissive = ambient + emissive + localLighting;
 
     PS_OUT output = (PS_OUT)0;
     switch (OutputMode)
