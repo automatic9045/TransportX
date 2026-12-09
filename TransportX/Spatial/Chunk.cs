@@ -23,6 +23,7 @@ namespace TransportX.Spatial
         public ChunkIndex Index { get; }
 
         public List<TransformedModel> Models { get; } = [];
+        public List<Light> Lights { get; } = [];
         public List<NetworkElement> Network { get; } = [];
 
         public Chunk(ChunkIndex index)

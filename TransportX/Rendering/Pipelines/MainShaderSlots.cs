@@ -16,9 +16,8 @@ namespace TransportX.Rendering.Pipelines
         public static class PixelConstants
         {
             public const uint Material = 0;
-            public const uint Environment = 1;
-            public const uint Scene = 2;
-            public const uint CSMSampling = 3;
+            public const uint Scene = 1;
+            public const uint CSMSampling = 2;
         }
 
         public static class PixelTextures
@@ -33,6 +32,11 @@ namespace TransportX.Rendering.Pipelines
             public const uint BrdfLut = 5;
             public const uint ShadowMap = 6;
             public const uint IrradianceIBL = 7;
+        }
+
+        public static class PixelStorageBuffers
+        {
+            public const uint Lights = 0;
         }
     }
 }

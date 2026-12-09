@@ -14,6 +14,7 @@ namespace TransportX.Rendering.Pipelines
         public required RenderContext Context { get; init; }
 
         public required InstanceBuffer InstanceBuffer { get; init; }
+        public required LightBuffer LightBuffer { get; init; }
 
         public required GPUTexture DummyTexture { get; init; }
         public required GPUTexture DummyCubeTexture { get; init; }
@@ -26,6 +27,7 @@ namespace TransportX.Rendering.Pipelines
         public void Dispose()
         {
             InstanceBuffer.Dispose();
+            LightBuffer.Dispose();
             DummyTexture.Dispose();
             DummyCubeTexture.Dispose();
             LinearClampSampler.Dispose();

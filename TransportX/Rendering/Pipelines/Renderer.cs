@@ -18,6 +18,7 @@ namespace TransportX.Rendering.Pipelines
     public class Renderer : IRenderer
     {
         private const int MaxInstanceCount = 65536;
+        private const int MaxLightCount = 256;
 
 
         protected readonly Platform Platform;
@@ -48,6 +49,11 @@ namespace TransportX.Rendering.Pipelines
             RenderContext renderContext = new(device, GraphicsClient.SwapchainFormat, GraphicsClient.DepthFormat);
 
             InstanceBuffer instanceBuffer = new(device, MaxInstanceCount);
+            // 本来の実装:
+            // LightBuffer lightBuffer = new(device, MaxLightCount);
+            LightBuffer lightBuffer = D3D12LightBufferWorkaround.IsRequired(device)
+                ? new D3D12LightBufferWorkaround(device, MaxLightCount)
+                : new LightBuffer(device, MaxLightCount);
 
             GPUTexture dummyTexture = CreateDummyTexture(device, SDL.GPUTextureType.TextureType2D, 1);
             GPUTexture dummyCubeTexture = CreateDummyTexture(device, SDL.GPUTextureType.TextureTypeCube, 6);
@@ -66,6 +72,7 @@ namespace TransportX.Rendering.Pipelines
             {
                 Context = renderContext,
                 InstanceBuffer = instanceBuffer,
+                LightBuffer = lightBuffer,
                 DummyTexture = dummyTexture,
                 DummyCubeTexture = dummyCubeTexture,
                 LinearClampSampler = linearClampSampler,

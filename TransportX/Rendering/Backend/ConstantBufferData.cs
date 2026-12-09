@@ -31,22 +31,6 @@ namespace TransportX.Rendering.Backend
 
 
     [StructLayout(LayoutKind.Sequential)]
-    public struct EnvironmentConstants
-    {
-        internal static readonly int Size = Marshal.SizeOf<EnvironmentConstants>();
-
-
-        public float IBLIntensity = 1;
-        public float IBLSaturation = 1;
-        public Vector2 Padding;
-
-        public EnvironmentConstants()
-        {
-        }
-    }
-
-
-    [StructLayout(LayoutKind.Sequential)]
     public struct SceneConstants
     {
         internal static readonly int Size = Marshal.SizeOf<SceneConstants>();
@@ -54,14 +38,16 @@ namespace TransportX.Rendering.Backend
 
         public Matrix4x4 ViewProjection;
         public Vector3 CameraPosition = Vector3.Zero;
-        public float Padding1;
+        public uint LightCount;
         public Vector3 LightColor = Vector3.Zero;
-        public float Padding2;
+        public float IBLIntensity = 1;
         public Vector3 LightDirection = Vector3.Zero;
         public float LightIntensity = 0;
         public uint PassFlags;
         public uint OutputMode;
         public Vector2 ViewportSizeInverse;
+        public float IBLSaturation = 1;
+        public Vector3 Padding;
 
         public SceneConstants()
         {
