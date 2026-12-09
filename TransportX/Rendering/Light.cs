@@ -21,6 +21,7 @@ namespace TransportX.Rendering
             get;
             set => field = float.Max(0, value);
         } = 10;
+
         public bool IsEnabled { get; set; } = true;
     }
 }
