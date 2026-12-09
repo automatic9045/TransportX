@@ -7,9 +7,9 @@ using System.Text;
 using System.Threading.Tasks;
 
 using SkiaSharp;
-using Vortice.Direct3D11;
 
 using TransportX.Diagnostics;
+using TransportX.Rendering.Backend.SDL;
 
 namespace TransportX.Rendering.Importing
 {
@@ -19,12 +19,12 @@ namespace TransportX.Rendering.Importing
 
         private readonly RawTextureFactory RawFactory;
 
-        public SkiaTextureFactory(ID3D11DeviceContext context)
+        public SkiaTextureFactory(GPUDevice device)
         {
-            RawFactory = new RawTextureFactory(context);
+            RawFactory = new RawTextureFactory(device);
         }
 
-        public ID3D11ShaderResourceView CreateFromFile(string filePath, bool isLinear, IErrorCollector errorCollector)
+        public GPUTexture CreateFromFile(string filePath, bool isLinear, IErrorCollector errorCollector)
         {
             IErrorCollector textureErrorCollector = IErrorCollector.Default();
             textureErrorCollector.Reported += (sender, e) =>
@@ -38,14 +38,14 @@ namespace TransportX.Rendering.Importing
             return Create(codec, isLinear, textureErrorCollector);
         }
 
-        public ID3D11ShaderResourceView CreateFromMemory(ReadOnlySpan<byte> data, bool isLinear, IErrorCollector errorCollector)
+        public GPUTexture CreateFromMemory(ReadOnlySpan<byte> data, bool isLinear, IErrorCollector errorCollector)
         {
             using SKData skData = SKData.CreateCopy(data);
             using SKCodec codec = SKCodec.Create(skData) ?? throw new InvalidDataException("埋め込み画像データをデコードできませんでした。");
             return Create(codec, isLinear, errorCollector);
         }
 
-        private unsafe ID3D11ShaderResourceView Create(SKCodec codec, bool isLinear, IErrorCollector errorCollector)
+        private unsafe GPUTexture Create(SKCodec codec, bool isLinear, IErrorCollector errorCollector)
         {
             int width = codec.Info.Width;
             int height = codec.Info.Height;
@@ -84,7 +84,7 @@ namespace TransportX.Rendering.Importing
             }
         }
 
-        public unsafe ID3D11ShaderResourceView CreateFromMerged(Stream? rStream, Stream? gStream, Stream? bStream, bool isLinear, IErrorCollector errorCollector)
+        public unsafe GPUTexture CreateFromMerged(Stream? rStream, Stream? gStream, Stream? bStream, bool isLinear, IErrorCollector errorCollector)
         {
             using SKBitmap? bBitmap = bStream is null ? null : DecodeBitmap(bStream);
             using SKBitmap? gBitmap = gStream is null ? null : DecodeBitmap(gStream);

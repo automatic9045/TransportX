@@ -1,70 +1,52 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D11;
+using SDL3;
+using Vortice.Mathematics;
+
+using TransportX.Rendering.Backend;
+using TransportX.Rendering.Backend.SDL;
 
 namespace TransportX.Rendering.Pipelines
 {
     public class RenderContext
     {
-        private GraphicsPipelineState CurrentState = GraphicsPipelineState.Empty;
+        public GPUDevice Device { get; }
+        public SDL.GPUTextureFormat SwapchainFormat { get; }
+        public SDL.GPUTextureFormat DepthFormat { get; }
 
-        public ID3D11DeviceContext DeviceContext { get; }
+        public GPUCommandBuffer CommandBuffer { get; set; }
+        public nint SwapchainTexture { get; set; }
+        public SizeI SwapchainSize { get; set; }
+        public ShadowBindings Shadow { get; set; }
+        public IBLBindings IBL { get; set; }
+        public PostProcessingBuffer? PostProcessingBuffer { get; set; }
 
-        public RenderContext(ID3D11DeviceContext deviceContext)
+        public RenderContext(GPUDevice device, SDL.GPUTextureFormat swapchainFormat, SDL.GPUTextureFormat depthFormat)
         {
-            DeviceContext = deviceContext;
+            Device = device;
+            SwapchainFormat = swapchainFormat;
+            DepthFormat = depthFormat;
         }
 
-        public void ApplyState(GraphicsPipelineState newState)
+
+        public readonly struct ShadowBindings
         {
-            if (CurrentState.VertexShader != newState.VertexShader)
-            {
-                DeviceContext.VSSetShader(newState.VertexShader);
-            }
-
-            if (CurrentState.PixelShader != newState.PixelShader)
-            {
-                DeviceContext.PSSetShader(newState.PixelShader);
-            }
-
-            if (CurrentState.InputLayout != newState.InputLayout)
-            {
-                DeviceContext.IASetInputLayout(newState.InputLayout);
-            }
-
-            if (CurrentState.RasterizerState != newState.RasterizerState)
-            {
-                DeviceContext.RSSetState(newState.RasterizerState);
-            }
-
-            if (CurrentState.BlendState != newState.BlendState
-                || CurrentState.BlendFactor != newState.BlendFactor
-                || CurrentState.SampleMask != newState.SampleMask)
-            {
-                DeviceContext.OMSetBlendState(newState.BlendState, newState.BlendFactor, newState.SampleMask);
-            }
-
-            if (CurrentState.DepthStencilState != newState.DepthStencilState ||
-                CurrentState.StencilReference != newState.StencilReference)
-            {
-                DeviceContext.OMSetDepthStencilState(newState.DepthStencilState, newState.StencilReference);
-            }
-
-            if (CurrentState.PrimitiveTopology != newState.PrimitiveTopology)
-            {
-                DeviceContext.IASetPrimitiveTopology(newState.PrimitiveTopology);
-            }
-
-            CurrentState = newState;
+            public CSMSamplingConstants Constants { get; init; }
+            public GPUTexture? MapTexture { get; init; }
+            public GPUSampler? ComparisonSampler { get; init; }
         }
 
-        public void InvalidateState()
+        public readonly struct IBLBindings
         {
-            CurrentState = GraphicsPipelineState.Empty;
+            public GPUTexture? EnvironmentTexture { get; init; }
+            public GPUTexture? BrdfLutTexture { get; init; }
+            public GPUTexture? IrradianceTexture { get; init; }
+            public GPUSampler? TextureSampler { get; init; }
+            public GPUSampler? BrdfSampler { get; init; }
         }
     }
 }

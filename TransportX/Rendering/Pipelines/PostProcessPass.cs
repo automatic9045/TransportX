@@ -1,320 +1,357 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D;
-using Vortice.Direct3D11;
+using SDL3;
 using Vortice.Mathematics;
 
 using TransportX.Environment;
 using TransportX.Rendering.Backend;
+using TransportX.Rendering.Backend.SDL;
 using TransportX.Worlds;
 
 namespace TransportX.Rendering.Pipelines
 {
     public class PostProcessPass : IRenderPass
     {
-        private readonly List<IDisposable> DXResources = [];
+        private const int ReadbackSlotCount = 2;
+        private const uint LuminanceReadbackOffset = 0;
+        private const uint DepthReadbackOffset = 8;
+        private const uint ReadbackBufferSize = 16;
+
 
         private readonly RenderResourceSet Resources;
 
-        private readonly ID3D11SamplerState SamplerState;
-        private readonly ID3D11Buffer PostProcessBuffer;
-        private readonly ID3D11Buffer BlurBuffer;
+        private readonly GPUSampler Sampler;
 
-        private readonly ID3D11ComputeShader LuminanceHistogramShader;
-        private readonly ID3D11ComputeShader LuminanceAverageShader;
+        private readonly GPUComputePipeline LuminanceHistogramPipeline;
+        private readonly GPUComputePipeline LuminanceAveragePipeline;
 
-        private readonly GraphicsPipelineState DeferredLightingState;
-        private readonly GraphicsPipelineState ExtractState;
-        private readonly GraphicsPipelineState DownsampleState;
-        private readonly GraphicsPipelineState UpsampleState;
-        private readonly GraphicsPipelineState CompositeState;
-        private readonly GraphicsPipelineState FxaaState;
+        private readonly GPUGraphicsPipeline DeferredLightingPipeline;
+        private readonly GPUGraphicsPipeline ExtractPipeline;
+        private readonly GPUGraphicsPipeline DownsamplePipeline;
+        private readonly GPUGraphicsPipeline UpsamplePipeline;
+        private readonly GPUGraphicsPipeline CompositePipeline;
+        private readonly GPUGraphicsPipeline FxaaPipeline;
 
-        private PostProcessingBuffer? Buffer = null;
+        private readonly GPUTransferBuffer[] ReadbackBuffers = new GPUTransferBuffer[ReadbackSlotCount];
+        private readonly GPUFence?[] ReadbackFences = new GPUFence?[ReadbackSlotCount];
 
-        private int StagingIndex = -1;
+        private int WriteSlotIndex = 0;
+        private int PendingReadbackSlot = -1;
         private bool IsExposureInitialized = false;
         private float Exposure = 1;
 
         public float? CenterDepth { get; private set; } = null;
+        public bool HasPendingReadback => 0 <= PendingReadbackSlot;
 
         public PostProcessPass(RenderResourceSet resources)
         {
             Resources = resources;
-            ID3D11Device device = Resources.Context.DeviceContext.Device;
+            GPUDevice device = Resources.Context.Device;
 
-
-            SamplerDescription samplerDesc = new()
+            Sampler = new GPUSampler(device, new SDL.GPUSamplerCreateInfo()
             {
-                Filter = Filter.MinMagMipLinear,
-                AddressU = TextureAddressMode.Clamp,
-                AddressV = TextureAddressMode.Clamp,
-                AddressW = TextureAddressMode.Clamp,
-            };
-            SamplerState = device.CreateSamplerState(samplerDesc);
-            DXResources.Add(SamplerState);
+                MinFilter = SDL.GPUFilter.Linear,
+                MagFilter = SDL.GPUFilter.Linear,
+                MipmapMode = SDL.GPUSamplerMipmapMode.Linear,
+                AddressModeU = SDL.GPUSamplerAddressMode.ClampToEdge,
+                AddressModeV = SDL.GPUSamplerAddressMode.ClampToEdge,
+                AddressModeW = SDL.GPUSamplerAddressMode.ClampToEdge,
+            });
 
-            BufferDescription postProcessBufferDesc = new()
+            LuminanceHistogramPipeline = ShaderFactory.CreateComputePipeline(device, "PostProcess.LuminanceHistogramCS.hlsl", "main");
+            LuminanceAveragePipeline = ShaderFactory.CreateComputePipeline(device, "PostProcess.LuminanceAverageCS.hlsl", "main");
+
+            using GPUShader vertexShader = ShaderFactory.CreateGraphicsShader(device, "PostProcess.VS.hlsl", "main", ShaderCross.ShaderStage.Vertex);
+
+            SDL.GPUColorTargetBlendState upsampleBlend = new()
             {
-                Usage = ResourceUsage.Default,
-                ByteWidth = (uint)PostProcessConstants.Size,
-                BindFlags = BindFlags.ConstantBuffer,
-                CPUAccessFlags = 0,
-            };
-            PostProcessBuffer = device.CreateBuffer(postProcessBufferDesc);
-            DXResources.Add(PostProcessBuffer);
-
-            BufferDescription blurBufferDesc = new()
-            {
-                Usage = ResourceUsage.Default,
-                ByteWidth = (uint)BlurConstants.Size,
-                BindFlags = BindFlags.ConstantBuffer,
-                CPUAccessFlags = 0,
-            };
-            BlurBuffer = device.CreateBuffer(blurBufferDesc);
-            DXResources.Add(BlurBuffer);
-
-
-            using Blob vsBlob = ShaderFactory.CompileFromResource("PostProcess.VS.hlsl", "main", "VS", "vs_5_0");
-            ID3D11VertexShader vertexShader = device.CreateVertexShader(vsBlob);
-            DXResources.Add(vertexShader);
-
-            BlendDescription upsampleBlendDesc = new()
-            {
-                AlphaToCoverageEnable = false,
-                IndependentBlendEnable = false,
-            };
-            upsampleBlendDesc.RenderTarget[0] = new RenderTargetBlendDescription()
-            {
-                BlendEnable = true,
-                SourceBlend = Blend.BlendFactor,
-                DestinationBlend = Blend.InverseBlendFactor,
-                BlendOperation = BlendOperation.Add,
-                SourceBlendAlpha = Blend.One,
-                DestinationBlendAlpha = Blend.Zero,
-                BlendOperationAlpha = BlendOperation.Add,
-                RenderTargetWriteMask = ColorWriteEnable.All,
-            };
-            ID3D11BlendState upsampleBlendState = device.CreateBlendState(upsampleBlendDesc);
-            DXResources.Add(upsampleBlendState);
-
-            BlendDescription opaqueBlendDesc = new();
-            opaqueBlendDesc.RenderTarget[0] = new RenderTargetBlendDescription()
-            {
-                BlendEnable = false,
-                RenderTargetWriteMask = ColorWriteEnable.All,
-            };
-            ID3D11BlendState opaqueBlendState = device.CreateBlendState(opaqueBlendDesc);
-            DXResources.Add(opaqueBlendState);
-
-            GraphicsPipelineState baseState = new()
-            {
-                VertexShader = vertexShader,
-                PixelShader = null,
-                InputLayout = null,
-
-                RasterizerState = null,
-                BlendState = null,
-                DepthStencilState = null,
+                SrcColorBlendFactor = SDL.GPUBlendFactor.ConstantColor,
+                DstColorBlendFactor = SDL.GPUBlendFactor.OneMinusConstantColor,
+                ColorBlendOp = SDL.GPUBlendOp.Add,
+                SrcAlphaBlendFactor = SDL.GPUBlendFactor.One,
+                DstAlphaBlendFactor = SDL.GPUBlendFactor.Zero,
+                AlphaBlendOp = SDL.GPUBlendOp.Add,
+                EnableBlend = true,
             };
 
+            DeferredLightingPipeline = CreateFullscreenPipeline(device, vertexShader, "PostProcess.DeferredLightingPS.hlsl", SDL.GPUTextureFormat.R11G11B10UFloat, default);
+            ExtractPipeline = CreateFullscreenPipeline(device, vertexShader, "PostProcess.ExtractPS.hlsl", SDL.GPUTextureFormat.R11G11B10UFloat, default);
+            DownsamplePipeline = CreateFullscreenPipeline(device, vertexShader, "PostProcess.DownsamplePS.hlsl", SDL.GPUTextureFormat.R11G11B10UFloat, default);
+            UpsamplePipeline = CreateFullscreenPipeline(device, vertexShader, "PostProcess.UpsamplePS.hlsl", SDL.GPUTextureFormat.R11G11B10UFloat, upsampleBlend);
+            CompositePipeline = CreateFullscreenPipeline(device, vertexShader, "PostProcess.CompositePS.hlsl", SDL.GPUTextureFormat.R8G8B8A8Unorm, default);
+            FxaaPipeline = CreateFullscreenPipeline(device, vertexShader, "PostProcess.FxaaPS.hlsl", Resources.Context.SwapchainFormat, default);
 
-            using Blob deferredLightingPSBlob = ShaderFactory.CompileFromResource("PostProcess.DeferredLightingPS.hlsl", "main", "PS", "ps_5_0");
-            ID3D11PixelShader deferredLightingPixelShader = device.CreatePixelShader(deferredLightingPSBlob);
-            DXResources.Add(deferredLightingPixelShader);
-
-            DeferredLightingState = baseState with
+            for (int i = 0; i < ReadbackSlotCount; i++)
             {
-                PixelShader = deferredLightingPixelShader,
-                BlendState = opaqueBlendState,
+                ReadbackBuffers[i] = new GPUTransferBuffer(device, new SDL.GPUTransferBufferCreateInfo()
+                {
+                    Usage = SDL.GPUTransferBufferUsage.Download,
+                    Size = ReadbackBufferSize,
+                });
+            }
+        }
+
+        private static unsafe GPUGraphicsPipeline CreateFullscreenPipeline(
+            GPUDevice device,
+            GPUShader vertexShader,
+            string fragmentShaderName,
+            SDL.GPUTextureFormat colorFormat,
+            in SDL.GPUColorTargetBlendState blendState)
+        {
+            using GPUShader fragmentShader = ShaderFactory.CreateGraphicsShader(device, fragmentShaderName, "main", ShaderCross.ShaderStage.Fragment);
+
+            SDL.GPUColorTargetDescription colorTargetDesc = new()
+            {
+                Format = colorFormat,
+                BlendState = blendState,
             };
 
-
-            using Blob luminanceHistogramCSBlob = ShaderFactory.CompileFromResource("PostProcess.LuminanceHistogramCS.hlsl", "main", "CS", "cs_5_0");
-            LuminanceHistogramShader = device.CreateComputeShader(luminanceHistogramCSBlob);
-            DXResources.Add(LuminanceHistogramShader);
-
-            using Blob luminanceAverageCSBlob = ShaderFactory.CompileFromResource("PostProcess.LuminanceAverageCS.hlsl", "main", "CS", "cs_5_0");
-            LuminanceAverageShader = device.CreateComputeShader(luminanceAverageCSBlob);
-            DXResources.Add(LuminanceAverageShader);
-
-
-            using Blob extractPSBlob = ShaderFactory.CompileFromResource("PostProcess.ExtractPS.hlsl", "main", "PS", "ps_5_0");
-            ID3D11PixelShader extractPixelShader = device.CreatePixelShader(extractPSBlob);
-            DXResources.Add(extractPixelShader);
-
-            ExtractState = baseState with
+            SDL.GPUGraphicsPipelineCreateInfo pipelineInfo = new()
             {
-                PixelShader = extractPixelShader,
-                BlendState = opaqueBlendState,
+                VertexShader = vertexShader.Handle,
+                FragmentShader = fragmentShader.Handle,
+                VertexInputState = default,
+                PrimitiveType = SDL.GPUPrimitiveType.TriangleList,
+                RasterizerState = new SDL.GPURasterizerState()
+                {
+                    FillMode = SDL.GPUFillMode.Fill,
+                    CullMode = SDL.GPUCullMode.None,
+                    FrontFace = SDL.GPUFrontFace.Clockwise,
+                },
+                MultisampleState = new SDL.GPUMultisampleState()
+                {
+                    SampleCount = SDL.GPUSampleCount.SampleCount1,
+                },
+                DepthStencilState = new SDL.GPUDepthStencilState()
+                {
+                    EnableDepthTest = false,
+                    EnableDepthWrite = false,
+                    EnableStencilTest = false,
+                },
+                TargetInfo = new SDL.GPUGraphicsPipelineTargetInfo()
+                {
+                    ColorTargetDescriptions = (nint)(&colorTargetDesc),
+                    NumColorTargets = 1,
+                    HasDepthStencilTarget = false,
+                },
             };
 
-
-            using Blob downsamplePSBlob = ShaderFactory.CompileFromResource("PostProcess.DownsamplePS.hlsl", "main", "PS", "ps_5_0");
-            ID3D11PixelShader downsamplePixelShader = device.CreatePixelShader(downsamplePSBlob);
-            DXResources.Add(downsamplePixelShader);
-
-            DownsampleState = baseState with
+            nint handle = SDL.CreateGPUGraphicsPipeline(device.Handle, pipelineInfo);
+            if (handle == nint.Zero)
             {
-                PixelShader = downsamplePixelShader,
-                BlendState = opaqueBlendState,
-            };
-
-
-            using Blob compositePSBlob = ShaderFactory.CompileFromResource("PostProcess.CompositePS.hlsl", "main", "PS", "ps_5_0");
-            ID3D11PixelShader compositePixelShader = device.CreatePixelShader(compositePSBlob);
-            DXResources.Add(compositePixelShader);
-
-            CompositeState = baseState with
-            {
-                PixelShader = compositePixelShader,
-                BlendState = opaqueBlendState,
-            };
-
-
-            using Blob fxaaPSBlob = ShaderFactory.CompileFromResource("PostProcess.FxaaPS.hlsl", "main", "PS", "ps_5_0");
-            ID3D11PixelShader fxaaPixelShader = device.CreatePixelShader(fxaaPSBlob);
-            DXResources.Add(fxaaPixelShader);
-
-            FxaaState = baseState with
-            {
-                PixelShader = fxaaPixelShader,
-                BlendState = opaqueBlendState,
-            };
-
-
-            using Blob upsamplePSBlob = ShaderFactory.CompileFromResource("PostProcess.UpsamplePS.hlsl", "main", "PS", "ps_5_0");
-            ID3D11PixelShader upsamplePixelShader = device.CreatePixelShader(upsamplePSBlob);
-            DXResources.Add(upsamplePixelShader);
-
-            UpsampleState = baseState with
-            {
-                PixelShader = upsamplePixelShader,
-                BlendState = upsampleBlendState,
-                BlendFactor = new Color4(0.5f, 0.5f, 0.5f, 1),
-            };
+                throw new InvalidOperationException($"ポストプロセスパイプライン '{fragmentShaderName}' の作成に失敗しました: {SDL.GetError()}");
+            }
+            return new GPUGraphicsPipeline(device, handle);
         }
 
         public void Dispose()
         {
-            Buffer?.Dispose();
+            Sampler.Dispose();
 
-            foreach (IDisposable resource in DXResources)
+            for (int i = 0; i < ReadbackSlotCount; i++)
             {
-                resource.Dispose();
-            }
-        }
-
-        public void Reset()
-        {
-            Buffer?.Dispose();
-            Buffer = null;
-            StagingIndex = -1;
-            CenterDepth = null;
-        }
-
-        public void Setup(ID3D11DepthStencilView depthStencil, SizeI size)
-        {
-            if (Buffer is null || size != Buffer.Size)
-            {
-                Buffer?.Dispose();
-                Buffer = new PostProcessingBuffer(Resources.Context.DeviceContext, depthStencil, size);
+                ReadbackFences[i]?.Dispose();
+                ReadbackFences[i] = null;
+                ReadbackBuffers[i]?.Dispose();
             }
 
-            Buffer.Initialize();
+            LuminanceHistogramPipeline.Dispose();
+            LuminanceAveragePipeline.Dispose();
+
+            DeferredLightingPipeline.Dispose();
+            ExtractPipeline.Dispose();
+            DownsamplePipeline.Dispose();
+            UpsamplePipeline.Dispose();
+            CompositePipeline.Dispose();
+            FxaaPipeline.Dispose();
         }
 
-        public void Execute(in RenderPassContext context, WorldBase world)
+        public void SetReadbackFence(GPUFence fence)
         {
-            if (Buffer is null) return;
+            if (PendingReadbackSlot < 0)
+            {
+                throw new InvalidOperationException("保留中のリードバックスロットが存在しません。");
+            }
 
-            ID3D11DeviceContext deviceContext = Resources.Context.DeviceContext;
-            deviceContext.PSSetSamplers(ShaderSlots.Sampler, 2, [SamplerState, SamplerState]);
+            ReadbackFences[PendingReadbackSlot]?.Dispose();
+            ReadbackFences[PendingReadbackSlot] = fence;
+            PendingReadbackSlot = -1;
+        }
 
+        public unsafe void Execute(in RenderPassContext context, WorldBase world)
+        {
+            PostProcessingBuffer? buffer = Resources.Context.PostProcessingBuffer;
+            if (buffer is null) return;
+
+            GPUDevice device = Resources.Context.Device;
+            GPUCommandBuffer cmd = Resources.Context.CommandBuffer;
 
             // 1. Deferred Lighting
+            {
+                SDL.GPUColorTargetInfo colorTarget = new()
+                {
+                    Texture = buffer.ResolvedHdrBuffer.Texture.Handle,
+                    LoadOp = SDL.GPULoadOp.DontCare,
+                    StoreOp = SDL.GPUStoreOp.Store,
+                };
+                GPURenderPass renderPass = new(SDL.BeginGPURenderPass(cmd.Handle, [colorTarget], 1, nint.Zero));
+                SDL.BindGPUGraphicsPipeline(renderPass.Handle, DeferredLightingPipeline.Handle);
+                SDL.SetGPUViewport(renderPass.Handle, new SDL.GPUViewport()
+                {
+                    X = 0,
+                    Y = 0,
+                    W = buffer.Size.Width,
+                    H = buffer.Size.Height,
+                    MinDepth = 0,
+                    MaxDepth = 1,
+                });
 
-            Resources.Context.ApplyState(DeferredLightingState);
+                Span<nint> storageTextures = stackalloc nint[3];
+                storageTextures[(int)ShaderSlots.DeferredLighting.Ambient] = buffer.AmbientBuffer.Texture.Handle;
+                storageTextures[(int)ShaderSlots.DeferredLighting.Directional] = buffer.DirectionalBuffer.Texture.Handle;
+                storageTextures[(int)ShaderSlots.DeferredLighting.RawShadow] = buffer.RawShadowDepthBuffer.Texture.Handle;
+                SDL.BindGPUFragmentStorageTextures(renderPass.Handle, 0, storageTextures, 3);
 
-            deviceContext.OMSetRenderTargets(Buffer.ResolvedHdrBuffer.RenderTargetView, null);
-            deviceContext.RSSetViewport(0, 0, Buffer.Size.Width, Buffer.Size.Height);
-
-            deviceContext.PSSetShaderResource(ShaderSlots.DeferredLighting.Ambient, Buffer.AmbientBuffer.ShaderResourceView);
-            deviceContext.PSSetShaderResource(ShaderSlots.DeferredLighting.Directional, Buffer.DirectionalBuffer.ShaderResourceView);
-            deviceContext.PSSetShaderResource(ShaderSlots.DeferredLighting.RawShadow, Buffer.RawShadowDepthBuffer.ShaderResourceView);
-            deviceContext.Draw(3, 0);
-            deviceContext.PSSetShaderResource(ShaderSlots.DeferredLighting.Ambient, null!);
-            deviceContext.PSSetShaderResource(ShaderSlots.DeferredLighting.Directional, null!);
-            deviceContext.PSSetShaderResource(ShaderSlots.DeferredLighting.RawShadow, null!);
+                SDL.DrawGPUPrimitives(renderPass.Handle, 3, 1, 0, 0);
+                SDL.EndGPURenderPass(renderPass.Handle);
+            }
 
 
             // 2. Luminance Extraction (Compute Shader Histogram)
-
-            deviceContext.OMSetRenderTargets((ID3D11RenderTargetView)null!, null);
-            deviceContext.ClearUnorderedAccessView(Buffer.HistogramUAV, Int4.Zero);
-
-            deviceContext.CSSetShader(LuminanceHistogramShader);
-            deviceContext.CSSetShaderResource(ShaderSlots.LuminanceHistogram.Hdr, Buffer.ResolvedHdrBuffer.ShaderResourceView);
-            deviceContext.CSSetShaderResource(ShaderSlots.LuminanceHistogram.RawShadowDepth, Buffer.RawShadowDepthBuffer.ShaderResourceView);
-            deviceContext.CSSetUnorderedAccessView(ShaderSlots.LuminanceHistogram.Histogram, Buffer.HistogramUAV);
-
-            uint groupsX = (uint)(((Buffer.Size.Width + 1) / 2 + 15) / 16);
-            uint groupsY = (uint)(((Buffer.Size.Height + 1) / 2 + 15) / 16);
-            deviceContext.Dispatch(groupsX, groupsY, 1);
-
-            deviceContext.CSSetShaderResource(ShaderSlots.LuminanceHistogram.Hdr, null!);
-            deviceContext.CSSetShaderResource(ShaderSlots.LuminanceHistogram.RawShadowDepth, null!);
-
-            deviceContext.CSSetShader(LuminanceAverageShader);
-            deviceContext.CSSetUnorderedAccessView(ShaderSlots.LuminanceAverage.Luminance, Buffer.LuminanceUAV);
-            deviceContext.CSSetUnorderedAccessView(ShaderSlots.LuminanceAverage.Histogram, Buffer.HistogramUAV);
-            deviceContext.Dispatch(1, 1, 1);
-
-            deviceContext.CSSetUnorderedAccessView(ShaderSlots.LuminanceAverage.Luminance, null!);
-            deviceContext.CSSetUnorderedAccessView(ShaderSlots.LuminanceAverage.Histogram, null!);
-            deviceContext.CSSetShader(null!);
-
-            int writeIndex = StagingIndex < 0 ? 0 : 1 - StagingIndex;
-            deviceContext.CopyResource(Buffer.StagingTextures[writeIndex], Buffer.LuminanceBuffer.Texture);
-
-            int centerX = Buffer.Size.Width / 2;
-            int centerY = Buffer.Size.Height / 2;
-            deviceContext.CopySubresourceRegion(Buffer.DepthStagingTextures[writeIndex], 0, 0, 0, 0, Buffer.RawShadowDepthBuffer.Texture, 0, new Box(centerX, centerY, 0, centerX + 1, centerY + 1, 1));
-
-            EnvironmentProfile environment = world.DefaultEnvironment;
-            if (0 <= StagingIndex)
             {
-                int readIndex = StagingIndex;
-                MappedSubresource map = deviceContext.Map(Buffer.StagingTextures[readIndex], 0, MapMode.Read, MapFlags.None);
-                float sceneLuminanceLog = (float)map.AsSpan<Half>(1)[0];
-                deviceContext.Unmap(Buffer.StagingTextures[readIndex], 0);
-
-                MappedSubresource depthMap = deviceContext.Map(Buffer.DepthStagingTextures[readIndex], 0, MapMode.Read, MapFlags.None);
-                float centerDepth = (float)depthMap.AsSpan<Half>(2)[1];
-                deviceContext.Unmap(Buffer.DepthStagingTextures[readIndex], 0);
-                CenterDepth = float.IsFinite(centerDepth) && 0 < centerDepth ? centerDepth : null;
-
-                float targetExposure = float.Clamp(environment.Exposure.Key / (float.Exp(sceneLuminanceLog) + 0.0001f), environment.Exposure.Min, environment.Exposure.Max);
-                if (!IsExposureInitialized)
+                SDL.GPUStorageBufferReadWriteBinding histogramBinding = new()
                 {
-                    Exposure = targetExposure;
-                    IsExposureInitialized = true;
-                }
-                else
-                {
-                    float adaptationSpeed = Exposure < targetExposure ? environment.Exposure.DarkAdaptationSpeed : environment.Exposure.LightAdaptationSpeed;
-                    Exposure = float.Lerp(Exposure, targetExposure, float.Min(1, (float)context.Elapsed.TotalSeconds * adaptationSpeed));
-                }
+                    Buffer = buffer.HistogramBuffer.Handle,
+                    Cycle = 0,
+                };
+                GPUComputePass computePass = new(SDL.BeginGPUComputePass(cmd.Handle, [], 0, [histogramBinding], 1));
+                SDL.BindGPUComputePipeline(computePass.Handle, LuminanceHistogramPipeline.Handle);
+
+                Span<nint> storageTextures = stackalloc nint[2];
+                storageTextures[(int)ShaderSlots.LuminanceHistogram.Hdr] = buffer.ResolvedHdrBuffer.Texture.Handle;
+                storageTextures[(int)ShaderSlots.LuminanceHistogram.RawShadowDepth] = buffer.RawShadowDepthBuffer.Texture.Handle;
+                SDL.BindGPUComputeStorageTextures(computePass.Handle, 0, storageTextures, 2);
+
+                uint groupsX = (uint)(((buffer.Size.Width + 1) / 2 + 15) / 16);
+                uint groupsY = (uint)(((buffer.Size.Height + 1) / 2 + 15) / 16);
+                SDL.DispatchGPUCompute(computePass.Handle, groupsX, groupsY, 1);
+                SDL.EndGPUComputePass(computePass.Handle);
             }
 
-            StagingIndex = writeIndex;
+            {
+                SDL.GPUStorageTextureReadWriteBinding luminanceBinding = new()
+                {
+                    Texture = buffer.LuminanceBuffer.Handle,
+                    MipLevel = 0,
+                    Layer = 0,
+                    Cycle = 0,
+                };
+                SDL.GPUStorageBufferReadWriteBinding histogramBinding = new()
+                {
+                    Buffer = buffer.HistogramBuffer.Handle,
+                    Cycle = 0,
+                };
+                GPUComputePass computePass = new(SDL.BeginGPUComputePass(cmd.Handle, [luminanceBinding], 1, [histogramBinding], 1));
+                SDL.BindGPUComputePipeline(computePass.Handle, LuminanceAveragePipeline.Handle);
+                SDL.DispatchGPUCompute(computePass.Handle, 1, 1, 1);
+                SDL.EndGPUComputePass(computePass.Handle);
+            }
+
+            // Readback the oldest slot (WriteSlotIndex) if completed, then reuse it for this frame
+            EnvironmentProfile environment = world.DefaultEnvironment;
+            GPUFence? completedFence = ReadbackFences[WriteSlotIndex];
+            if (completedFence is not null && SDL.QueryGPUFence(device.Handle, completedFence.Handle))
+            {
+                nint mapped = SDL.MapGPUTransferBuffer(device.Handle, ReadbackBuffers[WriteSlotIndex].Handle, false);
+                try
+                {
+                    ReadOnlySpan<byte> readbackData = new(mapped.ToPointer(), (int)ReadbackBufferSize);
+                    float sceneLuminanceLog = (float)MemoryMarshal.Read<Half>(readbackData[(int)LuminanceReadbackOffset..]);
+                    ReadOnlySpan<Half> depthPixel = MemoryMarshal.Cast<byte, Half>(readbackData.Slice((int)DepthReadbackOffset, sizeof(Half) * 2));
+                    float rawDepth = (float)depthPixel[1];
+                    CenterDepth = float.IsFinite(rawDepth) && 0 < rawDepth ? rawDepth : null;
+
+                    float targetExposure = float.Clamp(environment.Exposure.Key / (float.Exp(sceneLuminanceLog) + 0.0001f), environment.Exposure.Min, environment.Exposure.Max);
+                    if (!IsExposureInitialized)
+                    {
+                        Exposure = targetExposure;
+                        IsExposureInitialized = true;
+                    }
+                    else
+                    {
+                        float adaptationSpeed = Exposure < targetExposure ? environment.Exposure.DarkAdaptationSpeed : environment.Exposure.LightAdaptationSpeed;
+                        Exposure = float.Lerp(Exposure, targetExposure, float.Min(1, (float)context.Elapsed.TotalSeconds * adaptationSpeed));
+                    }
+                }
+                finally
+                {
+                    SDL.UnmapGPUTransferBuffer(device.Handle, ReadbackBuffers[WriteSlotIndex].Handle);
+                }
+
+                completedFence.Dispose();
+                ReadbackFences[WriteSlotIndex] = null;
+            }
+
+            PendingReadbackSlot = -1;
+            if (ReadbackFences[WriteSlotIndex] is null)
+            {
+                GPUCopyPass copyPass = new(SDL.BeginGPUCopyPass(cmd.Handle));
+                SDL.DownloadFromGPUTexture(
+                    copyPass.Handle,
+                    new SDL.GPUTextureRegion()
+                    {
+                        Texture = buffer.LuminanceBuffer.Handle,
+                        MipLevel = 0,
+                        Layer = 0,
+                        X = 0,
+                        Y = 0,
+                        Z = 0,
+                        W = 1,
+                        H = 1,
+                        D = 1,
+                    },
+                    new SDL.GPUTextureTransferInfo()
+                    {
+                        TransferBuffer = ReadbackBuffers[WriteSlotIndex].Handle,
+                        Offset = LuminanceReadbackOffset,
+                        PixelsPerRow = 1,
+                        RowsPerLayer = 1,
+                    });
+
+                uint centerX = (uint)(buffer.Size.Width / 2);
+                uint centerY = (uint)(buffer.Size.Height / 2);
+                SDL.DownloadFromGPUTexture(
+                    copyPass.Handle,
+                    new SDL.GPUTextureRegion()
+                    {
+                        Texture = buffer.RawShadowDepthBuffer.Texture.Handle,
+                        MipLevel = 0,
+                        Layer = 0,
+                        X = centerX,
+                        Y = centerY,
+                        Z = 0,
+                        W = 1,
+                        H = 1,
+                        D = 1,
+                    },
+                    new SDL.GPUTextureTransferInfo()
+                    {
+                        TransferBuffer = ReadbackBuffers[WriteSlotIndex].Handle,
+                        Offset = DepthReadbackOffset,
+                        PixelsPerRow = 1,
+                        RowsPerLayer = 1,
+                    });
+                SDL.EndGPUCopyPass(copyPass.Handle);
+
+                PendingReadbackSlot = WriteSlotIndex;
+                WriteSlotIndex = 1 - WriteSlotIndex;
+            }
 
 
             float grayIn = environment.Exposure.Key;
@@ -333,7 +370,6 @@ namespace TransportX.Rendering.Pipelines
             float b = (-powMidInA + powHdrMaxA * grayOut) / denominator;
             float c = (powHdrMaxAD * powMidInA - powHdrMaxA * powMidInAD * grayOut) / denominator;
 
-
             PostProcessConstants postProcessConstants = new()
             {
                 BloomThreshold = environment.Bloom.Threshold,
@@ -347,104 +383,171 @@ namespace TransportX.Rendering.Pipelines
                 ToneMapB = b,
                 ToneMapC = c,
             };
-            deviceContext.UpdateSubresource(postProcessConstants, PostProcessBuffer);
 
 
             // 3. Extract
-
-            Resources.Context.ApplyState(ExtractState);
-            deviceContext.PSSetConstantBuffer(ShaderSlots.Constant, PostProcessBuffer);
-
-            deviceContext.OMSetRenderTargets(Buffer.BloomMips[0].RenderTargetView, null);
-            deviceContext.RSSetViewport(0, 0, Buffer.BloomMips[0].Size.Width, Buffer.BloomMips[0].Size.Height);
-
-            deviceContext.PSSetShaderResource(ShaderSlots.InputTexture, Buffer.ResolvedHdrBuffer.ShaderResourceView);
-            deviceContext.Draw(3, 0);
-            deviceContext.PSSetShaderResource(ShaderSlots.InputTexture, null!);
+            {
+                SDL.GPUColorTargetInfo colorTarget = new()
+                {
+                    Texture = buffer.BloomMips[0].Texture.Handle,
+                    LoadOp = SDL.GPULoadOp.DontCare,
+                    StoreOp = SDL.GPUStoreOp.Store,
+                };
+                GPURenderPass renderPass = new(SDL.BeginGPURenderPass(cmd.Handle, [colorTarget], 1, nint.Zero));
+                SDL.BindGPUGraphicsPipeline(renderPass.Handle, ExtractPipeline.Handle);
+                SDL.SetGPUViewport(renderPass.Handle, new SDL.GPUViewport()
+                {
+                    X = 0,
+                    Y = 0,
+                    W = buffer.BloomMips[0].Size.Width,
+                    H = buffer.BloomMips[0].Size.Height,
+                    MinDepth = 0,
+                    MaxDepth = 1,
+                });
+                SDL.PushGPUFragmentUniformData(cmd.Handle, ShaderSlots.Constant, (nint)(&postProcessConstants), (uint)sizeof(PostProcessConstants));
+                SDL.GPUTextureSamplerBinding inputBinding = new() { Texture = buffer.ResolvedHdrBuffer.Texture.Handle, Sampler = Sampler.Handle };
+                SDL.BindGPUFragmentSamplers(renderPass.Handle, ShaderSlots.InputTexture, [inputBinding], 1);
+                SDL.DrawGPUPrimitives(renderPass.Handle, 3, 1, 0, 0);
+                SDL.EndGPURenderPass(renderPass.Handle);
+            }
 
 
             // 4. Downsample
-
-            Resources.Context.ApplyState(DownsampleState);
-            deviceContext.PSSetConstantBuffer(ShaderSlots.Constant, BlurBuffer);
-
-            for (int i = 0; i < Buffer.BloomMips.Count - 1; i++)
+            for (int i = 0; i < buffer.BloomMips.Count - 1; i++)
             {
                 int next = i + 1;
-                deviceContext.OMSetRenderTargets(Buffer.BloomMips[next].RenderTargetView, null);
-                deviceContext.RSSetViewport(0, 0, Buffer.BloomMips[next].Size.Width, Buffer.BloomMips[next].Size.Height);
+                SDL.GPUColorTargetInfo colorTarget = new()
+                {
+                    Texture = buffer.BloomMips[next].Texture.Handle,
+                    LoadOp = SDL.GPULoadOp.DontCare,
+                    StoreOp = SDL.GPUStoreOp.Store,
+                };
+                GPURenderPass renderPass = new(SDL.BeginGPURenderPass(cmd.Handle, [colorTarget], 1, nint.Zero));
+                SDL.BindGPUGraphicsPipeline(renderPass.Handle, DownsamplePipeline.Handle);
+                SDL.SetGPUViewport(renderPass.Handle, new SDL.GPUViewport()
+                {
+                    X = 0,
+                    Y = 0,
+                    W = buffer.BloomMips[next].Size.Width,
+                    H = buffer.BloomMips[next].Size.Height,
+                    MinDepth = 0,
+                    MaxDepth = 1,
+                });
 
                 BlurConstants blur = new()
                 {
-                    TexelSize = new Vector2(1f / Buffer.BloomMips[i].Size.Width, 1f / Buffer.BloomMips[i].Size.Height),
+                    TexelSize = new Vector2(1f / buffer.BloomMips[i].Size.Width, 1f / buffer.BloomMips[i].Size.Height),
                     BloomScatter = 1,
                     IsFirstPass = i == 0 ? 1u : 0u,
                 };
-                deviceContext.UpdateSubresource(blur, BlurBuffer);
-
-                deviceContext.PSSetShaderResource(ShaderSlots.InputTexture, Buffer.BloomMips[i].ShaderResourceView);
-                deviceContext.Draw(3, 0);
-                deviceContext.PSSetShaderResource(ShaderSlots.InputTexture, null!);
+                SDL.PushGPUFragmentUniformData(cmd.Handle, ShaderSlots.Constant, (nint)(&blur), (uint)sizeof(BlurConstants));
+                SDL.GPUTextureSamplerBinding inputBinding = new() { Texture = buffer.BloomMips[i].Texture.Handle, Sampler = Sampler.Handle };
+                SDL.BindGPUFragmentSamplers(renderPass.Handle, ShaderSlots.InputTexture, [inputBinding], 1);
+                SDL.DrawGPUPrimitives(renderPass.Handle, 3, 1, 0, 0);
+                SDL.EndGPURenderPass(renderPass.Handle);
             }
 
 
             // 5. Upsample
-
-            Resources.Context.ApplyState(UpsampleState);
-
-            for (int i = Buffer.BloomMips.Count - 1; 0 < i; i--)
+            for (int i = buffer.BloomMips.Count - 1; 0 < i; i--)
             {
                 int prev = i - 1;
-                deviceContext.OMSetRenderTargets(Buffer.BloomMips[prev].RenderTargetView, null);
-                deviceContext.RSSetViewport(0, 0, Buffer.BloomMips[prev].Size.Width, Buffer.BloomMips[prev].Size.Height);
+                SDL.GPUColorTargetInfo colorTarget = new()
+                {
+                    Texture = buffer.BloomMips[prev].Texture.Handle,
+                    LoadOp = SDL.GPULoadOp.Load,
+                    StoreOp = SDL.GPUStoreOp.Store,
+                };
+                GPURenderPass renderPass = new(SDL.BeginGPURenderPass(cmd.Handle, [colorTarget], 1, nint.Zero));
+                SDL.BindGPUGraphicsPipeline(renderPass.Handle, UpsamplePipeline.Handle);
+                SDL.SetGPUBlendConstants(renderPass.Handle, new SDL.FColor() { R = 0.5f, G = 0.5f, B = 0.5f, A = 1f });
+                SDL.SetGPUViewport(renderPass.Handle, new SDL.GPUViewport()
+                {
+                    X = 0,
+                    Y = 0,
+                    W = buffer.BloomMips[prev].Size.Width,
+                    H = buffer.BloomMips[prev].Size.Height,
+                    MinDepth = 0,
+                    MaxDepth = 1,
+                });
 
                 BlurConstants blur = new()
                 {
-                    TexelSize = new Vector2(1f / Buffer.BloomMips[i].Size.Width, 1f / Buffer.BloomMips[i].Size.Height),
+                    TexelSize = new Vector2(1f / buffer.BloomMips[i].Size.Width, 1f / buffer.BloomMips[i].Size.Height),
                     BloomScatter = postProcessConstants.BloomScatter,
                 };
-                deviceContext.UpdateSubresource(blur, BlurBuffer);
-
-                deviceContext.PSSetShaderResource(ShaderSlots.InputTexture, Buffer.BloomMips[i].ShaderResourceView);
-                deviceContext.Draw(3, 0);
-                deviceContext.PSSetShaderResource(ShaderSlots.InputTexture, null!);
+                SDL.PushGPUFragmentUniformData(cmd.Handle, ShaderSlots.Constant, (nint)(&blur), (uint)sizeof(BlurConstants));
+                SDL.GPUTextureSamplerBinding inputBinding = new() { Texture = buffer.BloomMips[i].Texture.Handle, Sampler = Sampler.Handle };
+                SDL.BindGPUFragmentSamplers(renderPass.Handle, ShaderSlots.InputTexture, [inputBinding], 1);
+                SDL.DrawGPUPrimitives(renderPass.Handle, 3, 1, 0, 0);
+                SDL.EndGPURenderPass(renderPass.Handle);
             }
 
 
             // 6. Composite
+            {
+                SDL.GPUColorTargetInfo colorTarget = new()
+                {
+                    Texture = buffer.LdrBuffer.Texture.Handle,
+                    LoadOp = SDL.GPULoadOp.DontCare,
+                    StoreOp = SDL.GPUStoreOp.Store,
+                };
+                GPURenderPass renderPass = new(SDL.BeginGPURenderPass(cmd.Handle, [colorTarget], 1, nint.Zero));
+                SDL.BindGPUGraphicsPipeline(renderPass.Handle, CompositePipeline.Handle);
+                SDL.SetGPUViewport(renderPass.Handle, new SDL.GPUViewport()
+                {
+                    X = 0,
+                    Y = 0,
+                    W = buffer.Size.Width,
+                    H = buffer.Size.Height,
+                    MinDepth = 0,
+                    MaxDepth = 1,
+                });
+                SDL.PushGPUFragmentUniformData(cmd.Handle, ShaderSlots.Constant, (nint)(&postProcessConstants), (uint)sizeof(PostProcessConstants));
 
-            Resources.Context.ApplyState(CompositeState);
-            deviceContext.PSSetConstantBuffer(ShaderSlots.Constant, PostProcessBuffer);
+                Span<SDL.GPUTextureSamplerBinding> bindings = stackalloc SDL.GPUTextureSamplerBinding[2];
+                bindings[(int)ShaderSlots.Composite.Hdr] = new() { Texture = buffer.ResolvedHdrBuffer.Texture.Handle, Sampler = Sampler.Handle };
+                bindings[(int)ShaderSlots.Composite.Bloom] = new() { Texture = buffer.BloomMips[0].Texture.Handle, Sampler = Sampler.Handle };
+                SDL.BindGPUFragmentSamplers(renderPass.Handle, 0, bindings, 2);
 
-            deviceContext.OMSetRenderTargets(Buffer.LdrBuffer.RenderTargetView, null);
-            deviceContext.RSSetViewport(0, 0, Buffer.Size.Width, Buffer.Size.Height);
-
-            deviceContext.PSSetShaderResource(ShaderSlots.Composite.Hdr, Buffer.ResolvedHdrBuffer.ShaderResourceView);
-            deviceContext.PSSetShaderResource(ShaderSlots.Composite.Bloom, Buffer.BloomMips[0].ShaderResourceView);
-            deviceContext.Draw(3, 0);
-            deviceContext.PSSetShaderResource(ShaderSlots.Composite.Hdr, null!);
-            deviceContext.PSSetShaderResource(ShaderSlots.Composite.Bloom, null!);
+                SDL.DrawGPUPrimitives(renderPass.Handle, 3, 1, 0, 0);
+                SDL.EndGPURenderPass(renderPass.Handle);
+            }
 
 
             // 7. FXAA (Antialiasing)
-
-            Resources.Context.ApplyState(FxaaState);
-
-            deviceContext.OMSetRenderTargets(context.Surface.RenderTarget!, null);
-            deviceContext.RSSetViewport(0, 0, Buffer.Size.Width, Buffer.Size.Height);
-
-            deviceContext.PSSetShaderResource(ShaderSlots.InputTexture, Buffer.LdrBuffer.ShaderResourceView);
-            deviceContext.Draw(3, 0);
-            deviceContext.PSSetShaderResource(ShaderSlots.InputTexture, null!);
+            nint swapchainTexture = Resources.Context.SwapchainTexture;
+            if (swapchainTexture != nint.Zero)
+            {
+                SizeI swapchainSize = Resources.Context.SwapchainSize;
+                SDL.GPUColorTargetInfo colorTarget = new()
+                {
+                    Texture = swapchainTexture,
+                    LoadOp = SDL.GPULoadOp.DontCare,
+                    StoreOp = SDL.GPUStoreOp.Store,
+                };
+                GPURenderPass renderPass = new(SDL.BeginGPURenderPass(cmd.Handle, [colorTarget], 1, nint.Zero));
+                SDL.BindGPUGraphicsPipeline(renderPass.Handle, FxaaPipeline.Handle);
+                SDL.SetGPUViewport(renderPass.Handle, new SDL.GPUViewport()
+                {
+                    X = 0,
+                    Y = 0,
+                    W = swapchainSize.Width,
+                    H = swapchainSize.Height,
+                    MinDepth = 0,
+                    MaxDepth = 1,
+                });
+                SDL.GPUTextureSamplerBinding inputBinding = new() { Texture = buffer.LdrBuffer.Texture.Handle, Sampler = Sampler.Handle };
+                SDL.BindGPUFragmentSamplers(renderPass.Handle, ShaderSlots.InputTexture, [inputBinding], 1);
+                SDL.DrawGPUPrimitives(renderPass.Handle, 3, 1, 0, 0);
+                SDL.EndGPURenderPass(renderPass.Handle);
+            }
         }
 
 
         [StructLayout(LayoutKind.Sequential)]
         public struct BlurConstants
         {
-            internal static readonly int Size = Marshal.SizeOf<BlurConstants>();
-
-
             public Vector2 TexelSize;
             public float BloomScatter;
             public uint IsFirstPass;
@@ -458,7 +561,6 @@ namespace TransportX.Rendering.Pipelines
         {
             public const uint Constant = 0;
             public const uint InputTexture = 0;
-            public const uint Sampler = 0;
 
             public static class DeferredLighting
             {
@@ -471,13 +573,6 @@ namespace TransportX.Rendering.Pipelines
             {
                 public const uint Hdr = 0;
                 public const uint RawShadowDepth = 1;
-                public const uint Histogram = 0;
-            }
-
-            public static class LuminanceAverage
-            {
-                public const uint Luminance = 0;
-                public const uint Histogram = 1;
             }
 
             public static class Composite

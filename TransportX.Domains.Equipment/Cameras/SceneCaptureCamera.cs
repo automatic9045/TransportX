@@ -1,12 +1,11 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D11;
-using Vortice.DXGI;
+using SDL3;
 using Vortice.Mathematics;
 
 using TransportX.Rendering.Backend;
@@ -20,8 +19,8 @@ namespace TransportX.Domains.Equipment.Cameras
     {
         public IWorldObject AttachedTo { get; }
 
-        public RenderTexture RenderTarget { get; }
-        public DepthTexture DepthTarget { get; }
+        public RenderTarget RenderTarget { get; }
+        public RenderTarget DepthTarget { get; }
 
         public DrainableMax<float> MaxScreenRatio { get; } = new();
 
@@ -31,7 +30,7 @@ namespace TransportX.Domains.Equipment.Cameras
 
         public event Action<SceneCaptureCamera>? Disposing;
 
-        public SceneCaptureCamera(IWorldObject attachedTo, RenderTexture renderTarget, DepthTexture depthTarget)
+        public SceneCaptureCamera(IWorldObject attachedTo, RenderTarget renderTarget, RenderTarget depthTarget)
         {
             AttachedTo = attachedTo;
             RenderTarget = renderTarget;
@@ -42,33 +41,37 @@ namespace TransportX.Domains.Equipment.Cameras
         {
             AttachedTo = attachedTo;
 
-            Texture2DDescription renderDesc = new()
+            SDL.GPUTextureCreateInfo renderDesc = new()
             {
+                Type = SDL.GPUTextureType.TextureType2D,
+                Format = SDL.GPUTextureFormat.R11G11B10UFloat,
+                Usage = SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler,
                 Width = (uint)textureSize.Width,
                 Height = (uint)textureSize.Height,
-                MipLevels = 1,
-                ArraySize = 1,
-                Format = Format.R11G11B10_Float,
-                SampleDescription = new SampleDescription(1, 0),
-                Usage = ResourceUsage.Default,
-                BindFlags = BindFlags.RenderTarget | BindFlags.ShaderResource,
-                CPUAccessFlags = CpuAccessFlags.None,
-                MiscFlags = ResourceOptionFlags.None,
+                LayerCountOrDepth = 1,
+                NumLevels = 1,
+                SampleCount = SDL.GPUSampleCount.SampleCount1,
             };
             RenderTarget = new(graphicsHost.Device, renderDesc);
 
-            Texture2DDescription depthDesc = new()
+            SDL.GPUTextureFormat depthFormat = SDL.GPUTextureSupportsFormat(
+                graphicsHost.Device.Handle,
+                SDL.GPUTextureFormat.D32FloatS8Uint,
+                SDL.GPUTextureType.TextureType2D,
+                SDL.GPUTextureUsageFlags.DepthStencilTarget)
+                    ? SDL.GPUTextureFormat.D32FloatS8Uint
+                    : SDL.GPUTextureFormat.D24UnormS8Uint;
+
+            SDL.GPUTextureCreateInfo depthDesc = new()
             {
+                Type = SDL.GPUTextureType.TextureType2D,
+                Format = depthFormat,
+                Usage = SDL.GPUTextureUsageFlags.DepthStencilTarget,
                 Width = (uint)textureSize.Width,
                 Height = (uint)textureSize.Height,
-                MipLevels = 1,
-                ArraySize = 1,
-                Format = Format.D24_UNorm_S8_UInt,
-                SampleDescription = new SampleDescription(1, 0),
-                Usage = ResourceUsage.Default,
-                BindFlags = BindFlags.DepthStencil,
-                CPUAccessFlags = CpuAccessFlags.None,
-                MiscFlags = ResourceOptionFlags.None,
+                LayerCountOrDepth = 1,
+                NumLevels = 1,
+                SampleCount = SDL.GPUSampleCount.SampleCount1,
             };
             DepthTarget = new(graphicsHost.Device, depthDesc);
         }

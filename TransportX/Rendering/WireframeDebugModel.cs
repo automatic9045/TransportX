@@ -1,13 +1,14 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D;
-using Vortice.Direct3D11;
+using SDL3;
 using Vortice.Mathematics;
+
+using TransportX.Rendering.Backend.SDL;
 
 namespace TransportX.Rendering
 {
@@ -51,7 +52,7 @@ namespace TransportX.Rendering
             BoundingBox = boundingBox;
         }
 
-        public static WireframeDebugModel CreateBoundingBox(ID3D11Device device, Material material, Vector3 min, Vector3 max)
+        public static WireframeDebugModel CreateBoundingBox(GPUDevice device, Material material, Vector3 min, Vector3 max)
         {
             Vector3[] points = [
                 new(min.X, min.Y, min.Z),
@@ -72,11 +73,11 @@ namespace TransportX.Rendering
                 0, 4, 1, 5, 2, 6, 3, 7,
             ];
 
-            Mesh mesh = Mesh.Create(device, string.Empty, vertices, indices, material, PrimitiveTopology.LineList);
+            Mesh mesh = Mesh.Create(device, string.Empty, vertices, indices, material, SDL.GPUPrimitiveType.LineList);
             return new WireframeDebugModel([mesh]);
         }
 
-        public static WireframeDebugModel CreateLine(ID3D11Device device, Material material, Vector3 from, Vector3 to)
+        public static WireframeDebugModel CreateLine(GPUDevice device, Material material, Vector3 from, Vector3 to)
         {
             Vertex[] vertices = [
                 new(from, Vector4.One),
@@ -84,7 +85,7 @@ namespace TransportX.Rendering
             ];
             int[] indices = [0, 1];
 
-            Mesh mesh = Mesh.Create(device, string.Empty, vertices, indices, material, PrimitiveTopology.LineList);
+            Mesh mesh = Mesh.Create(device, string.Empty, vertices, indices, material, SDL.GPUPrimitiveType.LineList);
             return new WireframeDebugModel([mesh]);
         }
 

@@ -1,12 +1,11 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D;
-
+using SDL3;
 using TransportX.Components;
 using TransportX.Rendering;
 using TransportX.Spatial;
@@ -225,13 +224,13 @@ namespace TransportX.Network
                 }
 
                 DebugSpineMaterial = Material.Default();
-                Mesh spineMesh = Mesh.Create(context.DeviceContext.Device, "Spine", spineVertices.ToArray(), spineIndices.ToArray(), DebugSpineMaterial, PrimitiveTopology.LineList);
+                Mesh spineMesh = Mesh.Create(context.Device, "Spine", spineVertices.ToArray(), spineIndices.ToArray(), DebugSpineMaterial, SDL.GPUPrimitiveType.LineList);
 
                 Mesh? wingMesh = null;
                 if (0 < wingIndices.Count)
                 {
                     DebugWingMaterial = Material.Default();
-                    wingMesh = Mesh.Create(context.DeviceContext.Device, "Wing", wingVertices.ToArray(), wingIndices.ToArray(), DebugWingMaterial, PrimitiveTopology.LineList);
+                    wingMesh = Mesh.Create(context.Device, "Wing", wingVertices.ToArray(), wingIndices.ToArray(), DebugWingMaterial, SDL.GPUPrimitiveType.LineList);
                 }
 
                 DebugModel = new LanePathDebugModel(spineMesh, wingMesh);

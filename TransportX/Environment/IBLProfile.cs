@@ -4,8 +4,6 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D11;
-
 namespace TransportX.Environment
 {
     public class IBLProfile

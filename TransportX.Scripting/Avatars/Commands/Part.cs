@@ -7,11 +7,10 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D11;
-
 using TransportX.Components;
 using TransportX.Diagnostics;
 using TransportX.Rendering;
+using TransportX.Rendering.Backend.SDL;
 using TransportX.Spatial;
 
 namespace TransportX.Scripting.Avatars.Commands
@@ -103,7 +102,7 @@ namespace TransportX.Scripting.Avatars.Commands
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private ID3D11ShaderResourceView? LoadTexture(string filePath, bool isLinear)
+        private GPUTexture? LoadTexture(string filePath, bool isLinear)
         {
             try
             {
@@ -111,10 +110,10 @@ namespace TransportX.Scripting.Avatars.Commands
                 if (!File.Exists(absolutePath)) throw new FileNotFoundException(null, absolutePath);
 
                 TextureFactory textureFactory = Avatar.Commander.Structure.Parts.TextureFactory;
-                ID3D11ShaderResourceView shaderResourceView = textureFactory.CreateFromFile(absolutePath, isLinear, TextureErrorCollector);
+                GPUTexture texture = textureFactory.CreateFromFile(absolutePath, isLinear, TextureErrorCollector);
 
-                Avatar.Commander.Structure.Parts.CreatedTextures.Add(shaderResourceView);
-                return shaderResourceView;
+                Avatar.Commander.Structure.Parts.CreatedTextures.Add(texture);
+                return texture;
             }
             catch (Exception ex)
             {
@@ -125,7 +124,7 @@ namespace TransportX.Scripting.Avatars.Commands
             }
         }
 
-        public Part OverrideBaseColorTexture(string targetMaterialName, ID3D11ShaderResourceView texture)
+        public Part OverrideBaseColorTexture(string targetMaterialName, GPUTexture texture)
         {
             TextureSlot slot = new(texture, TextureSampleMode.Texture);
             return OverrideMaterial(targetMaterialName, material => material.BaseColorTexture = slot);
@@ -134,26 +133,26 @@ namespace TransportX.Scripting.Avatars.Commands
         [MethodImpl(MethodImplOptions.NoInlining)]
         public Part OverrideBaseColorTexture(string targetMaterialName, string texturePath)
         {
-            ID3D11ShaderResourceView? shaderResourceView = LoadTexture(texturePath, false);
-            if (shaderResourceView is null) return this;
+            GPUTexture? texture = LoadTexture(texturePath, false);
+            if (texture is null) return this;
 
-            TextureSlot slot = new(shaderResourceView, TextureSampleMode.Texture);
+            TextureSlot slot = new(texture, TextureSampleMode.Texture);
             return OverrideMaterial(targetMaterialName, material => material.BaseColorTexture = slot);
         }
 
-        public Part OverrideEmissiveTexture(string targetMaterialName, ID3D11ShaderResourceView shaderResourceView)
+        public Part OverrideEmissiveTexture(string targetMaterialName, GPUTexture texture)
         {
-            TextureSlot slot = new(shaderResourceView, TextureSampleMode.Texture);
+            TextureSlot slot = new(texture, TextureSampleMode.Texture);
             return OverrideMaterial(targetMaterialName, material => material.EmissiveTexture = slot);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         public Part OverrideEmissiveTexture(string targetMaterialName, string texturePath)
         {
-            ID3D11ShaderResourceView? shaderResourceView = LoadTexture(texturePath, false);
-            if (shaderResourceView is null) return this;
+            GPUTexture? texture = LoadTexture(texturePath, false);
+            if (texture is null) return this;
 
-            TextureSlot slot = new(shaderResourceView, TextureSampleMode.Texture);
+            TextureSlot slot = new(texture, TextureSampleMode.Texture);
             return OverrideMaterial(targetMaterialName, material => material.EmissiveTexture = slot);
         }
     }

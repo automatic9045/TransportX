@@ -7,30 +7,29 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D11;
-
 using TransportX.Diagnostics;
+using TransportX.Rendering.Backend.SDL;
 
 namespace TransportX.Rendering.Importing
 {
     internal class ModelBuilder
     {
-        private readonly ID3D11DeviceContext Context;
+        private readonly GPUDevice Device;
         private readonly IErrorCollector ErrorCollector;
 
         private readonly TextureFactory TextureFactory;
 
-        private readonly Dictionary<string, ID3D11ShaderResourceView> SharedTextures = [];
+        private readonly Dictionary<string, GPUTexture> SharedTextures = [];
 
-        private readonly HashSet<ID3D11ShaderResourceView> TexturesKey = [];
-        public IReadOnlyCollection<ID3D11ShaderResourceView> Textures => TexturesKey;
+        private readonly HashSet<GPUTexture> TexturesKey = [];
+        public IReadOnlyCollection<GPUTexture> Textures => TexturesKey;
 
-        public ModelBuilder(ID3D11DeviceContext context, IErrorCollector errorCollector)
+        public ModelBuilder(GPUDevice device, IErrorCollector errorCollector)
         {
-            Context = context;
+            Device = device;
             ErrorCollector = errorCollector;
 
-            TextureFactory = new TextureFactory(Context);
+            TextureFactory = new TextureFactory(Device);
         }
 
         public ModelResourceSet Create(Model modelData, string baseDirectory, string sourceLocation)
@@ -43,17 +42,17 @@ namespace TransportX.Rendering.Importing
                 ErrorCollector.Report(modelError);
             };
 
-            Dictionary<string, ID3D11ShaderResourceView> loadedTextures = [];
+            Dictionary<string, GPUTexture> loadedTextures = [];
 
             List<Rendering.Material> materials = new(modelData.Materials.Length);
             for (int i = 0; i < modelData.Materials.Length; i++)
             {
                 Material materialData = modelData.Materials[i];
 
-                ID3D11ShaderResourceView? baseColorTexture = materialData.BaseColorTexture.HasValue
+                GPUTexture? baseColorTexture = materialData.BaseColorTexture.HasValue
                     ? LoadTexture(materialData.BaseColorTexture.Value, false, modelData.EmbeddedTextures) : null;
 
-                ID3D11ShaderResourceView? normalTexture = materialData.NormalTexture.HasValue
+                GPUTexture? normalTexture = materialData.NormalTexture.HasValue
                     ? LoadTexture(materialData.NormalTexture.Value, true, modelData.EmbeddedTextures) : null;
 
                 string? keyO = materialData.OcclusionTexture?.Key;
@@ -61,8 +60,8 @@ namespace TransportX.Rendering.Importing
                 string? keyM = materialData.MetallicTexture?.Key;
                 string combinedKey = $"*orm|{keyO}|{keyR}|{keyM}";
 
-                ID3D11ShaderResourceView? ormTexture = null;
-                if (loadedTextures.TryGetValue(combinedKey, out ID3D11ShaderResourceView? cachedTexture))
+                GPUTexture? ormTexture = null;
+                if (loadedTextures.TryGetValue(combinedKey, out GPUTexture? cachedTexture))
                 {
                     ormTexture = cachedTexture;
                 }
@@ -95,7 +94,7 @@ namespace TransportX.Rendering.Importing
                     }
                 }
 
-                ID3D11ShaderResourceView? emissiveTexture = materialData.EmissiveTexture.HasValue
+                GPUTexture? emissiveTexture = materialData.EmissiveTexture.HasValue
                     ? LoadTexture(materialData.EmissiveTexture.Value, false, modelData.EmbeddedTextures)
                     : null;
 
@@ -154,7 +153,7 @@ namespace TransportX.Rendering.Importing
                     material = defaultMaterial;
                 }
 
-                meshes[i] = Rendering.Mesh.Create(Context.Device, meshData.Name, vertices, meshData.Indices, material);
+                meshes[i] = Rendering.Mesh.Create(Device, meshData.Name, vertices, meshData.Indices, material);
             }
 
             TexturesKey.UnionWith(loadedTextures.Values);
@@ -163,9 +162,9 @@ namespace TransportX.Rendering.Importing
             return new ModelResourceSet(model);
 
 
-            ID3D11ShaderResourceView? LoadTexture(TextureReference textureRef, bool isLinear, IReadOnlyDictionary<string, EmbeddedTexture> embeddedTextures)
+            GPUTexture? LoadTexture(TextureReference textureRef, bool isLinear, IReadOnlyDictionary<string, EmbeddedTexture> embeddedTextures)
             {
-                if (loadedTextures.TryGetValue(textureRef.Key, out ID3D11ShaderResourceView? texture))
+                if (loadedTextures.TryGetValue(textureRef.Key, out GPUTexture? texture))
                 {
                     return texture;
                 }

@@ -5,11 +5,9 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D11;
-using Vortice.Mathematics;
-
 using TransportX.Bodies;
 using TransportX.Rendering.Backend;
+using TransportX.Rendering.Backend.SDL;
 using TransportX.Spatial;
 
 namespace TransportX.Rendering.Pipelines
@@ -17,11 +15,11 @@ namespace TransportX.Rendering.Pipelines
     public static class SceneSubmitter
     {
         public static void SubmitBackground(this IRenderQueue renderQueue,
-            ID3D11DeviceContext deviceContext, in ViewContext viewContext, IEnumerable<TransformedModel> models, RenderPassPurpose purpose)
+            GPUDevice device, in ViewContext viewContext, IEnumerable<TransformedModel> models, RenderPassPurpose purpose)
         {
             TransformedDrawContext drawContext = new()
             {
-                DeviceContext = deviceContext,
+                Device = device,
                 RenderQueue = renderQueue,
                 ChunkOffset = ChunkIndex.Zero,
                 ViewContext = viewContext,
@@ -36,7 +34,7 @@ namespace TransportX.Rendering.Pipelines
             }
         }
 
-        public static void SubmitChunks<TCuller>(this IRenderQueue renderQueue, ID3D11DeviceContext deviceContext, in ViewContext viewContext, in TCuller culler,
+        public static void SubmitChunks<TCuller>(this IRenderQueue renderQueue, GPUDevice device, in ViewContext viewContext, in TCuller culler,
             ChunkCollection chunks, RenderLayer layer, RenderPassPurpose purpose, int drawChunkCount)
             where TCuller : struct, ICullingVolume
         {
@@ -52,7 +50,7 @@ namespace TransportX.Rendering.Pipelines
                         {
                             TransformedDrawContext drawContext = new()
                             {
-                                DeviceContext = deviceContext,
+                                Device = device,
                                 RenderQueue = renderQueue,
                                 ChunkOffset = chunkIndex - viewContext.WorldPose.Chunk,
                                 ViewContext = viewContext,
@@ -66,7 +64,7 @@ namespace TransportX.Rendering.Pipelines
             }
         }
 
-        public static void SubmitBodies<TCuller>(this IRenderQueue renderQueue, ID3D11DeviceContext deviceContext, in ViewContext viewContext, in TCuller culler,
+        public static void SubmitBodies<TCuller>(this IRenderQueue renderQueue, GPUDevice device, in ViewContext viewContext, in TCuller culler,
             IReadOnlyList<RigidBody> bodies, RenderLayer layer, RenderPassPurpose purpose)
             where TCuller : struct, ICullingVolume
         {
@@ -76,7 +74,7 @@ namespace TransportX.Rendering.Pipelines
 
                 TransformedDrawContext drawContext = new()
                 {
-                    DeviceContext = deviceContext,
+                    Device = device,
                     RenderQueue = renderQueue,
                     ChunkOffset = body.WorldPose.Chunk - viewContext.WorldPose.Chunk,
                     ViewContext = viewContext,

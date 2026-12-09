@@ -1,6 +1,12 @@
-TextureCube<float4> EnvironmentMap : register(t0);
-SamplerState LinearSampler : register(s0);
-RWTexture2DArray<float4> IrradianceMap : register(u0);
+TextureCube<float4> EnvironmentMap : register(t0, space0);
+SamplerState LinearSampler : register(s0, space0);
+RWTexture2D<float4> IrradianceMap : register(u0, space1);
+
+cbuffer IrradianceConstants : register(b0, space2)
+{
+    uint Face;
+    uint3 _Padding;
+};
 
 static const float PI = 3.14159265359;
 static const uint SAMPLE_COUNT = 256;
@@ -39,13 +45,13 @@ float2 Hammersley(uint i, uint n)
 [numthreads(8, 8, 1)]
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
-    uint width, height, faces;
-    IrradianceMap.GetDimensions(width, height, faces);
-    if (width <= dispatchThreadId.x || height <= dispatchThreadId.y || faces <= dispatchThreadId.z)
+    uint width, height;
+    IrradianceMap.GetDimensions(width, height);
+    if (width <= dispatchThreadId.x || height <= dispatchThreadId.y)
         return;
 
     float2 uv = (float2(dispatchThreadId.xy) + 0.5) / float2(width, height);
-    float3 normal = GetCubeDirection(dispatchThreadId.z, uv);
+    float3 normal = GetCubeDirection(Face, uv);
 
     float3 up = abs(normal.y) < 0.999 ? float3(0.0, 1.0, 0.0) : float3(0.0, 0.0, 1.0);
     float3 right = normalize(cross(up, normal));
@@ -67,5 +73,5 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
     }
 
     irradiance /= float(SAMPLE_COUNT);
-    IrradianceMap[dispatchThreadId] = float4(irradiance, 1.0);
+    IrradianceMap[dispatchThreadId.xy] = float4(irradiance, 1.0);
 }

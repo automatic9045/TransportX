@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D11;
+using TransportX.Rendering.Backend.SDL;
 
 namespace TransportX.Rendering
 {
@@ -13,18 +13,18 @@ namespace TransportX.Rendering
         public static readonly TextureSlot Empty = new(null, TextureSampleMode.None);
 
 
-        public ID3D11ShaderResourceView? View { get; } = null;
+        public GPUTexture? Texture { get; } = null;
         public TextureSampleMode Mode { get; } = TextureSampleMode.None;
 
-        public TextureSlot(ID3D11ShaderResourceView? view, TextureSampleMode mode)
+        public TextureSlot(GPUTexture? texture, TextureSampleMode mode)
         {
-            View = view;
-            Mode = view is null ? TextureSampleMode.None : mode;
+            Texture = texture;
+            Mode = texture is null ? TextureSampleMode.None : mode;
         }
 
-        public static implicit operator TextureSlot(ID3D11ShaderResourceView? view)
+        public static implicit operator TextureSlot(GPUTexture? texture)
         {
-            return new TextureSlot(view, TextureSampleMode.Texture);
+            return new TextureSlot(texture, TextureSampleMode.Texture);
         }
     }
 }

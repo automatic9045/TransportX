@@ -1,8 +1,8 @@
-﻿Texture2D InputTexture : register(t0);
+﻿Texture2D InputTexture : register(t0, space2);
 
-SamplerState LinearSampler : register(s0);
+SamplerState LinearSampler : register(s0, space2);
 
-cbuffer PostProcessBuffer : register(b0)
+cbuffer PostProcessBuffer : register(b0, space3)
 {
     float BloomThreshold;
     float BloomIntensity;

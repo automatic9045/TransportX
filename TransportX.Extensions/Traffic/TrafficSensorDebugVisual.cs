@@ -43,7 +43,7 @@ namespace TransportX.Extensions.Traffic
 
             if (Model is null)
             {
-                Model = WireframeDebugModel.CreateLine(context.DeviceContext.Device, Material.Default(), Vector3.Zero, Vector3.UnitZ);
+                Model = WireframeDebugModel.CreateLine(context.Device, Material.Default(), Vector3.Zero, Vector3.UnitZ);
                 DebugName = DebugName;
             }
 

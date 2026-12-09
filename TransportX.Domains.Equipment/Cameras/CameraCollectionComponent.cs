@@ -4,8 +4,6 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D11;
-
 using TransportX.Components;
 using TransportX.Rendering;
 using TransportX.Rendering.Pipelines;
@@ -17,7 +15,6 @@ namespace TransportX.Domains.Equipment.Cameras
     public class CameraCollectionComponent : IDisposableComponent, ISceneCaptureComponent
     {
         private uint RenderCount = 0;
-        private ID3D11DeviceContext? Context = null;
         private OpaquePass? OpaquePass = null;
 
         public List<ISceneCaptureCamera> SceneCapture { get; } = [];
@@ -38,13 +35,11 @@ namespace TransportX.Domains.Equipment.Cameras
 
         public void Initialize(in RenderResourceSet resources)
         {
-            Context = resources.Context.DeviceContext;
             OpaquePass = new OpaquePass(resources);
         }
 
         public void Capture(in RenderPassContext context, WorldBase world)
         {
-            if (Context is null) throw new InvalidOperationException();
             if (OpaquePass is null) throw new InvalidOperationException();
 
             for (int i = 0; i < SceneCapture.Count; i++)
@@ -61,9 +56,6 @@ namespace TransportX.Domains.Equipment.Cameras
                     _ => 0,
                 };
                 if (interval == 0 || (interval != 1 && RenderCount % interval != i % interval)) continue;
-
-                Context.OMSetRenderTargets(camera.Surface.RenderTarget, camera.Surface.DepthStencil);
-                Context.ClearRenderTargetView(camera.Surface.RenderTarget, Vortice.Mathematics.Colors.Black);
 
                 ViewContext viewContext = camera.CreateViewContext(context.ViewContext);
                 RenderPassContext captureContext = context with

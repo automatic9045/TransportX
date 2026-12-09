@@ -4,21 +4,21 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D11;
+using TransportX.Rendering.Backend.SDL;
 
 namespace TransportX.Rendering
 {
     public class ModelBundle : IModelBundle
     {
-        public static ModelBundle Empty(string key) => new(key, new Dictionary<string, ModelResourceSet>(), Enumerable.Empty<ID3D11ShaderResourceView>());
+        public static ModelBundle Empty(string key) => new(key, new Dictionary<string, ModelResourceSet>(), Enumerable.Empty<GPUTexture>());
 
 
-        protected readonly IEnumerable<ID3D11ShaderResourceView> Textures;
+        protected readonly IEnumerable<GPUTexture> Textures;
 
         public string Key { get; }
         public IReadOnlyDictionary<string, ModelResourceSet> Models { get; }
 
-        public ModelBundle(string key, IReadOnlyDictionary<string, ModelResourceSet> models, IEnumerable<ID3D11ShaderResourceView> textures)
+        public ModelBundle(string key, IReadOnlyDictionary<string, ModelResourceSet> models, IEnumerable<GPUTexture> textures)
         {
             Key = key;
             Models = models;
@@ -32,7 +32,7 @@ namespace TransportX.Rendering
                 model.Dispose();
             }
 
-            foreach (ID3D11ShaderResourceView texture in Textures)
+            foreach (GPUTexture texture in Textures)
             {
                 texture.Dispose();
             }

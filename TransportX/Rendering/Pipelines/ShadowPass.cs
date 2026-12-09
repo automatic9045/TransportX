@@ -5,14 +5,14 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D;
-using Vortice.Direct3D11;
+using SDL3;
 using Vortice.Mathematics;
 
+using TransportX.Bodies;
 using TransportX.Rendering.Backend;
+using TransportX.Rendering.Backend.SDL;
 using TransportX.Spatial;
 using TransportX.Worlds;
-using TransportX.Bodies;
 
 namespace TransportX.Rendering.Pipelines
 {
@@ -27,75 +27,101 @@ namespace TransportX.Rendering.Pipelines
         protected readonly RenderResourceSet Resources;
         protected readonly ShadowOptions Options;
 
-        protected readonly GraphicsPipelineState PipelineState;
-        protected readonly ID3D11SamplerState ComparisonSamplerState;
-        protected readonly ID3D11Buffer ShadowBuffer;
-        protected readonly ID3D11Buffer SamplingBuffer;
+        protected readonly GPUGraphicsPipeline Pipeline;
+        protected readonly GPUSampler ComparisonSampler;
 
         protected readonly ShadowMap ShadowMap;
         protected readonly ShadowCamera ShadowCamera;
 
-        protected readonly RenderQueue RenderQueue = new();
+        protected readonly RenderQueue[] RenderQueues;
         protected readonly ShadowCascade[] Cascades = new ShadowCascade[CascadeCount];
 
-        public ShadowPass(RenderResourceSet resources, ShadowOptions options)
+        public unsafe ShadowPass(RenderResourceSet resources, ShadowOptions options)
         {
             Resources = resources;
             Options = options;
 
-            ID3D11Device device = Resources.Context.DeviceContext.Device;
-
-
-            using Blob shadowVsBlob = ShaderFactory.CompileFromResource("ShadowVS.hlsl", "main", "vs_5_0", "vs_5_0");
-            ID3D11VertexShader vertexShader = device.CreateVertexShader(shadowVsBlob);
-            ID3D11InputLayout inputLayout = device.CreateInputLayout(IRenderer.DefaultInputElements.ToArray(), shadowVsBlob);
-
-            RasterizerDescription shadowRasterizerDesc = new()
+            RenderQueues = new RenderQueue[CascadeCount];
+            for (int i = 0; i < CascadeCount; i++)
             {
-                AntialiasedLineEnable = false,
-                CullMode = CullMode.None,
-                DepthBias = 0,
-                DepthBiasClamp = 0.01f,
-                DepthClipEnable = true,
-                FillMode = FillMode.Solid,
-                FrontCounterClockwise = false,
-                MultisampleEnable = false,
-                ScissorEnable = false,
-                SlopeScaledDepthBias = 1.5f,
-            };
-            ID3D11RasterizerState rasterizerState = device.CreateRasterizerState(shadowRasterizerDesc);
+                RenderQueues[i] = new RenderQueue();
+            }
 
-            PipelineState = new GraphicsPipelineState()
+            GPUDevice device = Resources.Context.Device;
+
+            using GPUShader vertexShader = ShaderFactory.CreateGraphicsShader(device, "ShadowVS.hlsl", "main", ShaderCross.ShaderStage.Vertex);
+            using GPUShader fragmentShader = ShaderFactory.CreateGraphicsShaderFromSource(device, "void main() {}", "main", ShaderCross.ShaderStage.Fragment);
+
+            ReadOnlySpan<SDL.GPUVertexBufferDescription> vertexBuffers = IRenderer.DefaultVertexBufferDescriptions;
+            ReadOnlySpan<SDL.GPUVertexAttribute> vertexAttributes = IRenderer.DefaultVertexAttributes;
+
+            fixed (SDL.GPUVertexBufferDescription* pVertexBuffers = vertexBuffers)
+            fixed (SDL.GPUVertexAttribute* pVertexAttributes = vertexAttributes)
             {
-                VertexShader = vertexShader,
-                PixelShader = null,
-                InputLayout = inputLayout,
+                SDL.GPUGraphicsPipelineCreateInfo pipelineInfo = new()
+                {
+                    VertexShader = vertexShader.Handle,
+                    FragmentShader = fragmentShader.Handle,
+                    VertexInputState = new SDL.GPUVertexInputState()
+                    {
+                        VertexBufferDescriptions = (nint)pVertexBuffers,
+                        NumVertexBuffers = (uint)vertexBuffers.Length,
+                        VertexAttributes = (nint)pVertexAttributes,
+                        NumVertexAttributes = (uint)vertexAttributes.Length,
+                    },
+                    PrimitiveType = SDL.GPUPrimitiveType.TriangleList,
+                    RasterizerState = new SDL.GPURasterizerState()
+                    {
+                        FillMode = SDL.GPUFillMode.Fill,
+                        CullMode = SDL.GPUCullMode.None,
+                        FrontFace = SDL.GPUFrontFace.Clockwise,
+                        DepthBiasConstantFactor = 0,
+                        DepthBiasClamp = 0.01f,
+                        DepthBiasSlopeFactor = 1.5f,
+                        EnableDepthBias = true,
+                        EnableDepthClip = true,
+                    },
+                    MultisampleState = new SDL.GPUMultisampleState()
+                    {
+                        SampleCount = SDL.GPUSampleCount.SampleCount1,
+                    },
+                    DepthStencilState = new SDL.GPUDepthStencilState()
+                    {
+                        CompareOp = SDL.GPUCompareOp.Less,
+                        EnableDepthTest = true,
+                        EnableDepthWrite = true,
+                        EnableStencilTest = false,
+                    },
+                    TargetInfo = new SDL.GPUGraphicsPipelineTargetInfo()
+                    {
+                        ColorTargetDescriptions = nint.Zero,
+                        NumColorTargets = 0,
+                        DepthStencilFormat = SDL.GPUTextureFormat.D32Float,
+                        HasDepthStencilTarget = true,
+                    },
+                };
 
-                RasterizerState = rasterizerState,
-                BlendState = null,
-                DepthStencilState = null,
-            };
+                nint pipelineHandle = SDL.CreateGPUGraphicsPipeline(device.Handle, pipelineInfo);
+                if (pipelineHandle == nint.Zero)
+                {
+                    throw new InvalidOperationException($"シャドウパイプラインの作成に失敗しました: {SDL.GetError()}");
+                }
+                Pipeline = new GPUGraphicsPipeline(device, pipelineHandle);
+            }
 
-
-            SamplerDescription samplerDesc = new()
+            ComparisonSampler = new GPUSampler(device, new SDL.GPUSamplerCreateInfo()
             {
-                Filter = Filter.ComparisonMinMagMipLinear,
-                AddressU = TextureAddressMode.Border,
-                AddressV = TextureAddressMode.Border,
-                AddressW = TextureAddressMode.Border,
-                BorderColor = Colors.White,
-                ComparisonFunc = ComparisonFunction.LessEqual,
-                MinLOD = 0,
-                MaxLOD = float.MaxValue,
-            };
-            ComparisonSamplerState = device.CreateSamplerState(samplerDesc);
-
-            BufferDescription shadowBufferDesc = new((uint)ShadowConstants.Size, BindFlags.ConstantBuffer, ResourceUsage.Default);
-            ShadowBuffer = device.CreateBuffer(shadowBufferDesc);
-
-            BufferDescription samplingBufferDesc = new((uint)CSMSamplingConstants.Size, BindFlags.ConstantBuffer, ResourceUsage.Default);
-            SamplingBuffer = device.CreateBuffer(samplingBufferDesc);
-
+                MinFilter = SDL.GPUFilter.Linear,
+                MagFilter = SDL.GPUFilter.Linear,
+                MipmapMode = SDL.GPUSamplerMipmapMode.Linear,
+                AddressModeU = SDL.GPUSamplerAddressMode.ClampToEdge,
+                AddressModeV = SDL.GPUSamplerAddressMode.ClampToEdge,
+                AddressModeW = SDL.GPUSamplerAddressMode.ClampToEdge,
+                CompareOp = SDL.GPUCompareOp.LessOrEqual,
+                MinLod = 0,
+                MaxLod = float.MaxValue,
+                EnableCompare = true,
+            });
 
             ShadowMap = new ShadowMap(device, Options.Resolution, CascadeCount);
             ShadowCamera = new ShadowCamera();
@@ -103,28 +129,27 @@ namespace TransportX.Rendering.Pipelines
 
         public void Dispose()
         {
-            RenderQueue.Dispose();
-            PipelineState.Dispose();
-            ComparisonSamplerState.Dispose();
-            ShadowBuffer.Dispose();
-            SamplingBuffer.Dispose();
-
+            for (int i = 0; i < RenderQueues.Length; i++)
+            {
+                RenderQueues[i].Dispose();
+            }
+            Pipeline.Dispose();
+            ComparisonSampler.Dispose();
             ShadowMap.Dispose();
         }
 
         public void Execute(in RenderPassContext context, WorldBase world)
         {
-            if (Options.Resolution <= 0) return;
-
-            UpdateCamera(world.DirectionalLight.Direction, context.ViewContext);
-            Render(world.Chunks, world.Bodies);
+            if (0 < Options.Resolution)
+            {
+                UpdateCamera(world.DirectionalLight.Direction, context.ViewContext);
+                Render(world.Chunks, world.Bodies);
+            }
             Bind();
         }
 
         private void UpdateCamera(Vector3 lightDirection, in ViewContext viewContext)
         {
-            if (Options.Resolution <= 0) return;
-
             ShadowCamera.LocateChunk(viewContext.WorldPose.Chunk);
 
             Matrix4x4.Invert(viewContext.View, out Matrix4x4 viewInverse);
@@ -183,45 +208,79 @@ namespace TransportX.Rendering.Pipelines
             }
         }
 
-        private void Render(ChunkCollection chunks, IReadOnlyList<RigidBody> bodies)
+        private unsafe void Render(ChunkCollection chunks, IReadOnlyList<RigidBody> bodies)
         {
-            ID3D11DeviceContext deviceContext = Resources.Context.DeviceContext;
-
-            deviceContext.VSSetConstantBuffer(ShadowVertexConstantSlot, ShadowBuffer);
-            Resources.Context.ApplyState(PipelineState);
+            GPUDevice device = Resources.Context.Device;
+            GPUCommandBuffer cmd = Resources.Context.CommandBuffer;
+            int resolution = Options.Resolution;
 
             for (int i = 0; i < CascadeCount; i++)
             {
                 ShadowCascade cascade = Cascades[i];
-
-                deviceContext.RSSetViewport(0, 0, Options.Resolution, Options.Resolution);
-                deviceContext.OMSetRenderTargets((ID3D11RenderTargetView)null!, ShadowMap.DepthStencilViews[i]);
-                deviceContext.ClearDepthStencilView(ShadowMap.DepthStencilViews[i], DepthStencilClearFlags.Depth, 1, 0);
-
                 ViewContext shadowViewContext = ShadowCamera.CreateViewContext(cascade.LightView, cascade.LightProjection);
+                FrustumCullingVolume culler = new(new BoundingFrustum(cascade.LightViewProjection));
+
+                RenderQueue queue = RenderQueues[i];
+                queue.SubmitChunks(device, shadowViewContext, culler, chunks, RenderLayer.Normal, RenderPassPurpose.ShadowDepth, Options.DrawChunkCount);
+                queue.SubmitBodies(device, shadowViewContext, culler, bodies, RenderLayer.Normal, RenderPassPurpose.ShadowDepth);
+                queue.Upload(device, cmd, Resources.InstanceBuffer);
+            }
+
+            SDL.GPUDepthStencilTargetInfo depthTarget = new()
+            {
+                Texture = ShadowMap.Texture.Handle,
+                ClearDepth = 1.0f,
+                LoadOp = SDL.GPULoadOp.Clear,
+                StoreOp = SDL.GPUStoreOp.Store,
+                StencilLoadOp = SDL.GPULoadOp.DontCare,
+                StencilStoreOp = SDL.GPUStoreOp.DontCare,
+            };
+            GPURenderPass renderPass = new(SDL.BeginGPURenderPass(cmd.Handle, [], 0, depthTarget));
+            SDL.BindGPUGraphicsPipeline(renderPass.Handle, Pipeline.Handle);
+
+            DrawContext drawContext = new()
+            {
+                CommandBuffer = cmd,
+                RenderPass = renderPass,
+                InstanceBuffer = Resources.InstanceBuffer.Buffer,
+                BindMaterial = false,
+            };
+
+            for (int i = 0; i < CascadeCount; i++)
+            {
+                int offsetX = i * resolution;
+                SDL.SetGPUViewport(renderPass.Handle, new SDL.GPUViewport()
+                {
+                    X = offsetX,
+                    Y = 0,
+                    W = resolution,
+                    H = resolution,
+                    MinDepth = 0,
+                    MaxDepth = 1,
+                });
+                SDL.SetGPUScissor(renderPass.Handle, new SDL.Rect()
+                {
+                    X = offsetX,
+                    Y = 0,
+                    W = resolution,
+                    H = resolution,
+                });
 
                 ShadowConstants shadowConstants = new()
                 {
-                    LightViewProjection = Matrix4x4.Transpose(cascade.LightViewProjection),
+                    LightViewProjection = Matrix4x4.Transpose(Cascades[i].LightViewProjection),
                 };
-                deviceContext.UpdateSubresource(shadowConstants, ShadowBuffer);
+                SDL.PushGPUVertexUniformData(cmd.Handle, ShadowVertexConstantSlot, (nint)(&shadowConstants), (uint)sizeof(ShadowConstants));
 
-                FrustumCullingVolume culler = new(new BoundingFrustum(cascade.LightViewProjection));
-
-                RenderQueue.SubmitChunks(deviceContext, shadowViewContext, culler, chunks, RenderLayer.Normal, RenderPassPurpose.ShadowDepth, Options.DrawChunkCount);
-                RenderQueue.SubmitBodies(deviceContext, shadowViewContext, culler, bodies, RenderLayer.Normal, RenderPassPurpose.ShadowDepth);
-
-                RenderQueue.Render(new DrawContext()
-                {
-                    DeviceContext = deviceContext,
-                    InstanceBuffer = Resources.InstanceBuffer,
-                    MaterialBuffer = Resources.MaterialBuffer,
-                    BindMaterial = false,
-                });
-                RenderQueue.Clear();
+                RenderQueues[i].Render(drawContext);
             }
 
-            deviceContext.OMSetRenderTargets((ID3D11RenderTargetView)null!, null);
+            SDL.EndGPURenderPass(renderPass.Handle);
+
+            for (int i = 0; i < CascadeCount; i++)
+            {
+                RenderQueues[i].Clear();
+            }
         }
 
         private void Bind()
@@ -256,13 +315,12 @@ namespace TransportX.Rendering.Pipelines
                 };
             }
 
-            ID3D11DeviceContext deviceContext = Resources.Context.DeviceContext;
-
-            deviceContext.UpdateSubresource(csmConstants, SamplingBuffer);
-            deviceContext.PSSetConstantBuffer(MainShaderSlots.PixelConstants.CSMSampling, SamplingBuffer);
-
-            deviceContext.PSSetShaderResource(MainShaderSlots.PixelTextures.ShadowMap, ShadowMap.ShaderResourceView);
-            deviceContext.PSSetSampler(MainShaderSlots.PixelTextures.ShadowMap, ComparisonSamplerState);
+            Resources.Context.Shadow = new RenderContext.ShadowBindings()
+            {
+                Constants = csmConstants,
+                MapTexture = ShadowMap.Texture,
+                ComparisonSampler = ComparisonSampler,
+            };
         }
     }
 }

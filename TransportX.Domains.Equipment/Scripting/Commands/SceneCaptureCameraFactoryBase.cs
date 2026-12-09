@@ -139,7 +139,7 @@ namespace TransportX.Domains.Equipment.Scripting.Commands
             {
                 Dictionary<Material, Material> materialOverrides = targetMaterials.ToDictionary(
                     targetMaterial => targetMaterial,
-                    targetMaterial => ScreenMaterialFactory.Create(targetMaterial, camera.RenderTarget.ShaderResourceView));
+                    targetMaterial => ScreenMaterialFactory.Create(targetMaterial, camera.RenderTarget.Texture));
 
                 model.Resource = model.Resource with
                 {

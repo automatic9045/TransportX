@@ -106,7 +106,7 @@ namespace TransportX.Extensions.Traffic
             {
                 if (DebugModel is null)
                 {
-                    DebugModel = this.CreateDebugModel(context.DeviceContext.Device);
+                    DebugModel = this.CreateDebugModel(context.Device);
                     DebugModel.DebugName = GetType().Name;
                     DebugModel.Color = DebugColor;
                 }

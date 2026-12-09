@@ -4,7 +4,8 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D11;
+using TransportX.Rendering.Backend;
+using TransportX.Rendering.Backend.SDL;
 
 namespace TransportX.Rendering.Pipelines
 {
@@ -12,10 +13,11 @@ namespace TransportX.Rendering.Pipelines
     {
         public required RenderContext Context { get; init; }
 
-        public required ID3D11Buffer InstanceBuffer { get; init; }
-        public required ID3D11Buffer MaterialBuffer { get; init; }
-        public required ID3D11Buffer EnvironmentBuffer { get; init; }
-        public required ID3D11Buffer SceneBuffer { get; init; }
+        public required InstanceBuffer InstanceBuffer { get; init; }
+
+        public required GPUTexture DummyTexture { get; init; }
+        public required GPUTexture DummyCubeTexture { get; init; }
+        public required GPUSampler LinearClampSampler { get; init; }
 
         public RenderResourceSet()
         {
@@ -24,9 +26,9 @@ namespace TransportX.Rendering.Pipelines
         public void Dispose()
         {
             InstanceBuffer.Dispose();
-            MaterialBuffer.Dispose();
-            EnvironmentBuffer.Dispose();
-            SceneBuffer.Dispose();
+            DummyTexture.Dispose();
+            DummyCubeTexture.Dispose();
+            LinearClampSampler.Dispose();
         }
     }
 }

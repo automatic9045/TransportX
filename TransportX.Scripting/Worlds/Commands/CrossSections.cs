@@ -8,12 +8,12 @@ using System.Text;
 using System.Threading.Tasks;
 
 using BepuPhysics.Constraints;
-using Vortice.Direct3D11;
 
 using TransportX.Data;
 using TransportX.Diagnostics;
 using TransportX.Physics;
 using TransportX.Rendering;
+using TransportX.Rendering.Backend.SDL;
 using TransportX.Rendering.Procedural;
 using TransportX.Extensions.Utilities;
 using TransportX.Scripting.Collections;
@@ -26,7 +26,7 @@ namespace TransportX.Scripting.Worlds.Commands
         private readonly ScriptWorld World;
 
         private readonly TextureFactory TextureFactory;
-        private readonly List<ID3D11ShaderResourceView> CreatedTextures = [];
+        private readonly List<GPUTexture> CreatedTextures = [];
 
         private readonly ScriptDictionary<string, CrossSection> AllKey;
         public IReadOnlyScriptDictionary<string, CrossSection> All => AllKey;
@@ -35,15 +35,15 @@ namespace TransportX.Scripting.Worlds.Commands
         {
             World = world;
 
-            TextureFactory = new TextureFactory(World.GraphicsHost.Context);
+            TextureFactory = new TextureFactory(World.GraphicsHost.Device);
             AllKey = new ScriptDictionary<string, CrossSection>(World.ErrorCollector, "断面", _ => CrossSection.Empty);
         }
 
         internal void Dispose()
         {
-            foreach (ID3D11ShaderResourceView shaderResourceView in CreatedTextures)
+            foreach (GPUTexture texture in CreatedTextures)
             {
-                shaderResourceView.Dispose();
+                texture.Dispose();
             }
         }
 
@@ -160,13 +160,13 @@ namespace TransportX.Scripting.Worlds.Commands
                     string? roughnessTexturePath = GetTextureFullPath(materialData.RoughnessTexture);
                     string? metallicTexturePath = GetTextureFullPath(materialData.MetallicTexture);
 
-                    ID3D11ShaderResourceView? shaderResourceView = TextureFactory.CreateMergedFromFiles(
+                    GPUTexture? texture = TextureFactory.CreateMergedFromFiles(
                         occlusionTexturePath, roughnessTexturePath, metallicTexturePath, true, textureErrorCollector);
 
-                    if (shaderResourceView is not null)
+                    if (texture is not null)
                     {
-                        CreatedTextures.Add(shaderResourceView);
-                        ormTexture = new(shaderResourceView, TextureSampleMode.Texture);
+                        CreatedTextures.Add(texture);
+                        ormTexture = new(texture, TextureSampleMode.Texture);
                     }
 
 
@@ -296,9 +296,9 @@ namespace TransportX.Scripting.Worlds.Commands
                 string texturePath = Path.GetFullPath(Path.Combine(xmlDirectory, slotData.Path.Value));
                 try
                 {
-                    ID3D11ShaderResourceView shaderResourceView = TextureFactory.CreateFromFile(texturePath, isLinear, World.ErrorCollector);
-                    CreatedTextures.Add(shaderResourceView);
-                    return new TextureSlot(shaderResourceView, slotData.SampleMode.Value);
+                    GPUTexture texture = TextureFactory.CreateFromFile(texturePath, isLinear, World.ErrorCollector);
+                    CreatedTextures.Add(texture);
+                    return new TextureSlot(texture, slotData.SampleMode.Value);
                 }
                 catch (FileNotFoundException ex)
                 {

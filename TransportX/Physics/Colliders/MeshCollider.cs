@@ -1,14 +1,14 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
+using SDL3;
 using BepuPhysics;
 using BepuPhysics.Collidables;
 using ColliderMesh = BepuPhysics.Collidables.Mesh;
-using Vortice.Direct3D;
 
 using TransportX.Rendering;
 using TransportX.Rendering.Backend;
@@ -58,7 +58,7 @@ namespace TransportX.Physics.Colliders
             }
 
             Material material = Rendering.Material.Default();
-            Rendering.Mesh mesh = Rendering.Mesh.Create(graphicsHost.Device, string.Empty, vertices, indices, material, PrimitiveTopology.LineList);
+            Rendering.Mesh mesh = Rendering.Mesh.Create(graphicsHost.Device, string.Empty, vertices, indices, material, SDL.GPUPrimitiveType.LineList);
             return new WireframeDebugModel([mesh]);
         }
     }

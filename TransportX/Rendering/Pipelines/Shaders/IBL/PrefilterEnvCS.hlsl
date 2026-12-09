@@ -1,12 +1,13 @@
-TextureCube<float4> EnvironmentMap : register(t0);
-SamplerState LinearSampler : register(s0);
-RWTexture2DArray<float4> PrefilteredMap : register(u0);
+TextureCube<float4> EnvironmentMap : register(t0, space0);
+SamplerState LinearSampler : register(s0, space0);
+RWTexture2D<float4> PrefilteredMap : register(u0, space1);
 
-cbuffer PrefilterConstants : register(b0)
+cbuffer PrefilterConstants : register(b0, space2)
 {
     float Roughness;
     float SourceResolution;
-    float2 _Padding;
+    uint Face;
+    uint _Padding;
 };
 
 static const float PI = 3.14159265359;
@@ -75,17 +76,17 @@ float3 ImportanceSampleGGX(float2 xi, float3 n, float roughness)
 [numthreads(8, 8, 1)]
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
-    uint width, height, faces;
-    PrefilteredMap.GetDimensions(width, height, faces);
-    if (width <= dispatchThreadId.x || height <= dispatchThreadId.y || faces <= dispatchThreadId.z)
+    uint width, height;
+    PrefilteredMap.GetDimensions(width, height);
+    if (width <= dispatchThreadId.x || height <= dispatchThreadId.y)
         return;
 
     float2 uv = (float2(dispatchThreadId.xy) + 0.5) / float2(width, height);
-    float3 n = GetCubeDirection(dispatchThreadId.z, uv);
+    float3 n = GetCubeDirection(Face, uv);
 
     if (Roughness <= 0.001)
     {
-        PrefilteredMap[dispatchThreadId] = float4(EnvironmentMap.SampleLevel(LinearSampler, n, 0.0).rgb, 1.0);
+        PrefilteredMap[dispatchThreadId.xy] = float4(EnvironmentMap.SampleLevel(LinearSampler, n, 0.0).rgb, 1.0);
         return;
     }
 
@@ -119,5 +120,5 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
     }
 
     prefilteredColor /= max(totalWeight, 0.0001);
-    PrefilteredMap[dispatchThreadId] = float4(prefilteredColor, 1.0);
+    PrefilteredMap[dispatchThreadId.xy] = float4(prefilteredColor, 1.0);
 }
