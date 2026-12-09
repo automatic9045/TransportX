@@ -1,24 +1,21 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D11;
+using Vortice.Mathematics;
+
+using TransportX.Rendering.Backend.SDL;
 
 namespace TransportX.Rendering.Backend
 {
     public readonly struct RenderSurface
     {
-        public required ID3D11RenderTargetView RenderTarget { get; init; }
-        public required ID3D11DepthStencilView DepthStencil { get; init; }
-
-        [SetsRequiredMembers]
-        public RenderSurface(ID3D11RenderTargetView renderTarget, ID3D11DepthStencilView depthStencil)
-        {
-            RenderTarget = renderTarget;
-            DepthStencil = depthStencil;
-        }
+        public GPUTexture? ColorTexture { get; init; }
+        public GPUTexture? DepthTexture { get; init; }
+        public required SizeI Size { get; init; }
+        public required SDL3.SDL.GPUTextureFormat ColorFormat { get; init; }
+        public SDL3.SDL.GPUTextureFormat DepthFormat { get; init; }
     }
 }

@@ -1,122 +1,63 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D;
-using Vortice.Direct3D11;
-using Vortice.DXGI;
+using SDL3;
+
+using TransportX.Rendering.Backend;
+using TransportX.Rendering.Backend.SDL;
 
 namespace TransportX.Rendering.Pipelines
 {
     public class ShadowMap : IDisposable
     {
-        private readonly ID3D11Texture2D ShadowTexture;
-
         public int Resolution { get; }
         public int CascadeCount { get; }
+        public GPUTexture Texture { get; }
 
-        public IReadOnlyList<ID3D11DepthStencilView> DepthStencilViews { get; }
-        public ID3D11ShaderResourceView ShaderResourceView { get; }
-
-        public ShadowMap(ID3D11Device device, int resolution, int cascadeCount)
+        public ShadowMap(GPUDevice device, int resolution, int cascadeCount)
         {
             Resolution = resolution;
             CascadeCount = cascadeCount;
 
+            uint tileSize = (uint)(resolution <= 0 ? 1 : resolution);
+            uint atlasWidth = tileSize * (uint)CascadeCount;
+
+            Texture = new GPUTexture(device, new SDL.GPUTextureCreateInfo()
+            {
+                Type = SDL.GPUTextureType.TextureType2D,
+                Format = SDL.GPUTextureFormat.D32Float,
+                Usage = SDL.GPUTextureUsageFlags.DepthStencilTarget | SDL.GPUTextureUsageFlags.Sampler,
+                Width = atlasWidth,
+                Height = tileSize,
+                LayerCountOrDepth = 1,
+                NumLevels = 1,
+                SampleCount = SDL.GPUSampleCount.SampleCount1,
+            });
+
             if (resolution <= 0)
             {
-                Texture2DDescription desc = new()
+                GPUCommandBuffer cmd = new(SDL.AcquireGPUCommandBuffer(device.Handle));
+                SDL.GPUDepthStencilTargetInfo depthTarget = new()
                 {
-                    Width = 1,
-                    Height = 1,
-                    MipLevels = 1,
-                    ArraySize = (uint)CascadeCount,
-                    Format = Format.R32_Float,
-                    SampleDescription = new SampleDescription(1, 0),
-                    Usage = ResourceUsage.Immutable,
-                    BindFlags = BindFlags.ShaderResource,
-                    CPUAccessFlags = CpuAccessFlags.None,
-                    MiscFlags = ResourceOptionFlags.None,
+                    Texture = Texture.Handle,
+                    ClearDepth = 1.0f,
+                    LoadOp = SDL.GPULoadOp.Clear,
+                    StoreOp = SDL.GPUStoreOp.Store,
+                    StencilLoadOp = SDL.GPULoadOp.DontCare,
+                    StencilStoreOp = SDL.GPUStoreOp.DontCare,
                 };
-
-                unsafe
-                {
-                    float[] dummyData = new float[CascadeCount];
-                    Array.Fill(dummyData, 1);
-
-                    fixed (float* p = dummyData)
-                    {
-                        SubresourceData[] initData = new SubresourceData[CascadeCount];
-                        for (int i = 0; i < CascadeCount; i++)
-                        {
-                            initData[i] = new SubresourceData((IntPtr)(p + i), 4, 4);
-                        }
-                        ShadowTexture = device.CreateTexture2D(desc, initData);
-                    }
-                }
-
-                DepthStencilViews = [];
+                GPURenderPass renderPass = new(SDL.BeginGPURenderPass(cmd.Handle, [], 0, depthTarget));
+                SDL.EndGPURenderPass(renderPass.Handle);
+                SDL.SubmitGPUCommandBuffer(cmd.Handle);
             }
-            else
-            {
-                Texture2DDescription desc = new()
-                {
-                    Width = (uint)Resolution,
-                    Height = (uint)Resolution,
-                    MipLevels = 1,
-                    ArraySize = (uint)CascadeCount,
-                    Format = Format.R32_Typeless,
-                    SampleDescription = new SampleDescription(1, 0),
-                    Usage = ResourceUsage.Default,
-                    BindFlags = BindFlags.DepthStencil | BindFlags.ShaderResource,
-                    CPUAccessFlags = CpuAccessFlags.None,
-                    MiscFlags = ResourceOptionFlags.None,
-                };
-                ShadowTexture = device.CreateTexture2D(desc);
-
-                ID3D11DepthStencilView[] depthStencilViews = new ID3D11DepthStencilView[CascadeCount];
-                for (int i = 0; i < CascadeCount; i++)
-                {
-                    DepthStencilViewDescription dsvDesc = new()
-                    {
-                        Format = Format.D32_Float,
-                        ViewDimension = DepthStencilViewDimension.Texture2DArray,
-                        Texture2DArray = new Texture2DArrayDepthStencilView()
-                        {
-                            MipSlice = 0,
-                            FirstArraySlice = (uint)i,
-                            ArraySize = 1,
-                        }
-                    };
-                    depthStencilViews[i] = device.CreateDepthStencilView(ShadowTexture, dsvDesc);
-                }
-                DepthStencilViews = depthStencilViews;
-            }
-
-            ShaderResourceViewDescription srvDesc = new()
-            {
-                Format = Format.R32_Float,
-                ViewDimension = ShaderResourceViewDimension.Texture2DArray,
-                Texture2DArray = new Texture2DArrayShaderResourceView()
-                {
-                    MipLevels = 1,
-                    FirstArraySlice = 0,
-                    ArraySize = (uint)CascadeCount,
-                },
-            };
-            ShaderResourceView = device.CreateShaderResourceView(ShadowTexture, srvDesc);
         }
 
         public void Dispose()
         {
-            ShaderResourceView.Dispose();
-            for (int i = 0; i < DepthStencilViews.Count; i++)
-            {
-                DepthStencilViews[i].Dispose();
-            }
-            ShadowTexture.Dispose();
+            Texture.Dispose();
         }
     }
 }

@@ -1,13 +1,12 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D;
-using Vortice.Direct3D11;
-using Vortice.Direct3D11.Debug;
-using Vortice.DXGI;
+using SDL3;
+
+using TransportX.Rendering.Backend.SDL;
 
 namespace TransportX.Rendering.Backend
 {
@@ -23,47 +22,44 @@ namespace TransportX.Rendering.Backend
         }
 
 
-        public ID3D11Device Device { get; }
-        public ID3D11DeviceContext Context { get; }
-        public ID3D11Debug? Debug { get; }
-        public IDXGIFactory2 DXGIFactory { get; }
+        public GPUDevice Device { get; }
 
         public event EventHandler? Disposing;
 
         public GraphicsHost()
         {
-            DeviceCreationFlags creationFlags = DeviceCreationFlags.BgraSupport;
-            if (IsDebug) creationFlags |= DeviceCreationFlags.Debug;
+            if (!ShaderCross.Init())
+            {
+                throw new InvalidOperationException($"SDL_shadercross の初期化に失敗しました: {SDL3.SDL.GetError()}");
+            }
 
-            D3D11.D3D11CreateDevice(null, DriverType.Hardware, creationFlags, [FeatureLevel.Level_11_1, FeatureLevel.Level_11_0],
-                out ID3D11Device device, out FeatureLevel featureLevel, out ID3D11DeviceContext context);
-            Device = device;
-            Context = context;
-            Debug = IsDebug ? Device.QueryInterface<ID3D11Debug>() : null;
+            SDL3.SDL.GPUShaderFormat shaderFormats =
+                SDL3.SDL.GPUShaderFormat.SPIRV |
+                SDL3.SDL.GPUShaderFormat.DXIL |
+                SDL3.SDL.GPUShaderFormat.MSL;
 
-            using IDXGIDevice dxgiDevice = Device.QueryInterface<IDXGIDevice>();
-            using IDXGIAdapter dxgiAdapter = dxgiDevice.GetAdapter();
-            DXGIFactory = dxgiAdapter.GetParent<IDXGIFactory2>();
+            nint deviceHandle = SDL3.SDL.CreateGPUDevice(shaderFormats, IsDebug, null);
+            if (deviceHandle == nint.Zero)
+            {
+                ShaderCross.Quit();
+                throw new InvalidOperationException($"GPU デバイスの作成に失敗しました: {SDL3.SDL.GetError()}");
+            }
+
+            Device = new GPUDevice(deviceHandle);
         }
 
         public void Dispose()
         {
             Disposing?.Invoke(this, EventArgs.Empty);
 
-            DXGIFactory.Dispose();
-
-            Context.ClearState();
-            Context.Flush();
-            Context.Dispose();
+            SDL3.SDL.WaitForGPUIdle(Device.Handle);
 
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GC.Collect();
 
-            Device.Dispose();
-
-            Debug?.ReportLiveDeviceObjects(ReportLiveDeviceObjectFlags.Detail);
-            Debug?.Dispose();
+            SDL3.SDL.DestroyGPUDevice(Device.Handle);
+            ShaderCross.Quit();
         }
     }
 }

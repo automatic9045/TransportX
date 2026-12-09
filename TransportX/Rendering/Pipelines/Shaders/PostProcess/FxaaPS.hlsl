@@ -1,5 +1,5 @@
-﻿Texture2D SourceTexture : register(t0);
-SamplerState LinearSampler : register(s0);
+﻿Texture2D SourceTexture : register(t0, space2);
+SamplerState LinearSampler : register(s0, space2);
 
 struct PSInput
 {

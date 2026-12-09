@@ -1,23 +1,23 @@
-﻿Texture2D BaseColorTexture : register(t0);
-SamplerState BaseColorSampler : register(s0);
-Texture2D NormalTexture : register(t1);
-SamplerState NormalSampler : register(s1);
-Texture2D ORMTexture : register(t2);
-SamplerState ORMSampler : register(s2);
-Texture2D EmissiveTexture : register(t3);
-SamplerState EmissiveSampler : register(s3);
+﻿Texture2D BaseColorTexture : register(t0, space2);
+SamplerState BaseColorSampler : register(s0, space2);
+Texture2D NormalTexture : register(t1, space2);
+SamplerState NormalSampler : register(s1, space2);
+Texture2D ORMTexture : register(t2, space2);
+SamplerState ORMSampler : register(s2, space2);
+Texture2D EmissiveTexture : register(t3, space2);
+SamplerState EmissiveSampler : register(s3, space2);
 
-TextureCube EnvironmentIBLTexture : register(t4);
-SamplerState EnvironmentIBLSampler : register(s4);
-Texture2D BrdfLutTexture : register(t5);
-SamplerState BrdfLutSampler : register(s5);
+TextureCube EnvironmentIBLTexture : register(t4, space2);
+SamplerState EnvironmentIBLSampler : register(s4, space2);
+Texture2D BrdfLutTexture : register(t5, space2);
+SamplerState BrdfLutSampler : register(s5, space2);
 
-Texture2DArray ShadowMapTexture : register(t6);
-SamplerComparisonState ShadowSampler : register(s6);
-TextureCube IrradianceIBLTexture : register(t7);
-SamplerState IrradianceIBLSampler : register(s7);
+Texture2D ShadowMapTexture : register(t6, space2);
+SamplerComparisonState ShadowSampler : register(s6, space2);
+TextureCube IrradianceIBLTexture : register(t7, space2);
+SamplerState IrradianceIBLSampler : register(s7, space2);
 
-cbuffer MaterialBuffer : register(b0)
+cbuffer MaterialBuffer : register(b0, space3)
 {
     float4 BaseColor;
     float3 Emissive;
@@ -30,14 +30,14 @@ cbuffer MaterialBuffer : register(b0)
     float3 _Padding1;
 }
 
-cbuffer EnvironmentBuffer : register(b1)
+cbuffer EnvironmentBuffer : register(b1, space3)
 {
     float IBLIntensity;
     float IBLSaturation;
     float2 _Padding2;
 }
 
-cbuffer SceneBuffer : register(b2)
+cbuffer SceneBuffer : register(b2, space3)
 {
     float4x4 ViewProjection;
     float3 CameraPosition;
@@ -51,7 +51,7 @@ cbuffer SceneBuffer : register(b2)
     float2 ViewportSizeInverse;
 }
 
-cbuffer CSMSamplingBuffer : register(b3)
+cbuffer CSMSamplingBuffer : register(b3, space3)
 {
     float4x4 LightViewProjection0;
     float4x4 LightViewProjection1;
@@ -207,8 +207,9 @@ float SampleCascadeShadow(int cascadeIndex, float3 worldPos, float3 normal, floa
         sincos(theta, s, c);
         float2 offset = float2(c, s) * r;
 
-        float3 sampleUV = float3(projCoords.xy + offset * texelSizeUV * pcfSpread, cascadeIndex);
-        shadow += ShadowMapTexture.SampleCmpLevelZero(ShadowSampler, sampleUV, compareDepth);
+        float2 sampleCoord = clamp(projCoords.xy + offset * texelSizeUV * pcfSpread, float2(0.5 * texelSizeUV, 0.0), float2(1.0 - 0.5 * texelSizeUV, 1.0));
+        float2 atlasUV = float2((sampleCoord.x + float(cascadeIndex)) / 3.0, sampleCoord.y);
+        shadow += ShadowMapTexture.SampleCmpLevelZero(ShadowSampler, atlasUV, compareDepth);
     }
 
     return shadow / float(numSamples);
@@ -288,6 +289,8 @@ PS_OUT main(PS_IN input)
         float2 uv = GetTextureUV(input, BaseTextureMode);
         baseColor *= BaseColorTexture.Sample(BaseColorSampler, uv);
     }
+
+    clip(baseColor.a - 0.25);
 
     float3 geometricNormal = normalize(input.Normal);
     float3 normal = geometricNormal;

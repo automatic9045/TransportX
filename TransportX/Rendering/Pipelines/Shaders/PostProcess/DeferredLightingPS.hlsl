@@ -1,6 +1,6 @@
-﻿Texture2D AmbientTexture : register(t0);
-Texture2D DirectionalTexture : register(t1);
-Texture2D RawShadowTexture : register(t2);
+﻿Texture2D AmbientTexture : register(t0, space2);
+Texture2D DirectionalTexture : register(t1, space2);
+Texture2D RawShadowTexture : register(t2, space2);
 
 struct PS_IN
 {
@@ -13,7 +13,7 @@ float4 main(PS_IN input) : SV_Target0
     uint width, height;
     RawShadowTexture.GetDimensions(width, height);
     int2 maxCoord = int2(width - 1, height - 1);
-    int2 centerCoord = clamp(int2(input.Position.xy), int2(0, 0), maxCoord);
+    int2 centerCoord = clamp(int2(input.UV * float2(width, height)), int2(0, 0), maxCoord);
 
     float2 centerSample = RawShadowTexture.Load(int3(centerCoord, 0)).rg;
     float centerDepth = centerSample.g;

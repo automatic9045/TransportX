@@ -5,10 +5,10 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D11;
 using Vortice.Mathematics;
 
 using TransportX.Diagnostics;
+using TransportX.Rendering.Backend.SDL;
 
 namespace TransportX.Rendering
 {
@@ -40,7 +40,6 @@ namespace TransportX.Rendering
                 }
                 else
                 {
-
                     for (int i = 0; i < Meshes.Count; i++) Meshes[i].DebugName = $"{value}_{Meshes[i].Name}";
                     for (int i = 0; i < Materials.Count; i++) Materials[i].DebugName = $"{value}_{Materials[i].Name}";
                 }
@@ -76,9 +75,9 @@ namespace TransportX.Rendering
             return boundingBox;
         }
 
-        public static ModelResourceSet Load(ID3D11DeviceContext context, IErrorCollector errorCollector, string path, bool makeLH)
+        public static ModelResourceSet Load(GPUDevice device, IErrorCollector errorCollector, string path, bool makeLH)
         {
-            using ModelFactory factory = new(context, null, errorCollector);
+            using ModelFactory factory = new(device, null, errorCollector);
             ModelResourceSet model = factory.Load(path, makeLH);
             return model;
         }

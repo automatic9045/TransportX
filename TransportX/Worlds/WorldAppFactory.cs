@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.DXGI;
+using SDL3;
 using Vortice.Mathematics;
 
 using TransportX.Audio;
@@ -17,6 +17,7 @@ using TransportX.Input;
 using TransportX.Input.Configuration;
 using TransportX.Physics;
 using TransportX.Rendering.Backend;
+using TransportX.Rendering.Backend.SDL;
 using TransportX.Rendering.Pipelines;
 
 namespace TransportX.Worlds
@@ -36,39 +37,31 @@ namespace TransportX.Worlds
         public IApp Create(IAppHost host, WorldAppParameters parameters)
         {
             IWindow window = host.Platform.Window;
-            nint hwnd = window.Win32Hwnd;
-            if (hwnd == nint.Zero)
-            {
-                throw new NotSupportedException("Windows 環境以外では実行できません。");
-            }
 
             ErrorCollector errorCollector = new(host.Platform.Window);
             Config config = Config.Import(errorCollector);
 
             GraphicsHost graphicsHost = new();
+            GraphicsClient graphicsClient = new(graphicsHost, window);
 
-            SwapChainDescription1 swapChainDesc = new()
+            nint cmdHandle = SDL.AcquireGPUCommandBuffer(graphicsHost.Device.Handle);
+            if (cmdHandle != nint.Zero)
             {
-                BufferCount = 2,
-                Width = (uint)window.Size.Width,
-                Height = (uint)window.Size.Height,
-                Format = Format.R8G8B8A8_UNorm,
-                SampleDescription = new SampleDescription(1, 0),
-                SwapEffect = SwapEffect.FlipDiscard,
-                Scaling = Scaling.Stretch,
-                BufferUsage = Usage.RenderTargetOutput,
-            };
-            SwapChainFullscreenDescription fullscreenDesc = new()
-            {
-                Windowed = true,
-            };
-            IDXGISwapChain1 swapChain = graphicsHost.DXGIFactory.CreateSwapChainForHwnd(graphicsHost.Device, hwnd, swapChainDesc, fullscreenDesc);
-
-            GraphicsClient graphicsClient = new(graphicsHost, hwnd, swapChain);
-            graphicsClient.Resize(window.Size.Width, window.Size.Height);
-
-            graphicsHost.Context.ClearRenderTargetView(graphicsClient.Surface?.RenderTarget, Colors.Black);
-            graphicsClient.SwapChain!.Present(1, PresentFlags.None);
+                if (SDL.WaitAndAcquireGPUSwapchainTexture(cmdHandle, window.Handle, out nint swapchainTexture, out uint width, out uint height)
+                    && swapchainTexture != nint.Zero && 0 < width && 0 < height)
+                {
+                    SDL.GPUColorTargetInfo colorTarget = new()
+                    {
+                        Texture = swapchainTexture,
+                        ClearColor = new SDL.FColor() { R = 0f, G = 0f, B = 0f, A = 1f },
+                        LoadOp = SDL.GPULoadOp.Clear,
+                        StoreOp = SDL.GPUStoreOp.Store,
+                    };
+                    GPURenderPass renderPass = new(SDL.BeginGPURenderPass(cmdHandle, [colorTarget], 1, nint.Zero));
+                    SDL.EndGPURenderPass(renderPass.Handle);
+                }
+                SDL.SubmitGPUCommandBuffer(cmdHandle);
+            }
 
             AudioHost audioHost = new();
             AudioClient audioClient = new(audioHost);

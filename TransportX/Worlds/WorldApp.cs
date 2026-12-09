@@ -5,8 +5,7 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.DXGI;
-using Vortice.Mathematics;
+using SDL3;
 
 using TransportX.Audio;
 using TransportX.Cameras;
@@ -15,6 +14,7 @@ using TransportX.Input;
 using TransportX.Physics;
 using TransportX.Rendering;
 using TransportX.Rendering.Backend;
+using TransportX.Rendering.Backend.SDL;
 using TransportX.Rendering.Pipelines;
 using TransportX.Spatial;
 
@@ -71,8 +71,24 @@ namespace TransportX.Worlds
             ReloadKeyObserver = World.InputClient.ObserveKey(Key.F5);
             ReloadKeyObserver.Pressed += keyboard =>
             {
-                GraphicsHost.Context.ClearRenderTargetView(GraphicsClient.Surface?.RenderTarget, Colors.Black);
-                GraphicsClient.SwapChain!.Present(1, PresentFlags.None);
+                nint cmdHandle = SDL.AcquireGPUCommandBuffer(GraphicsHost.Device.Handle);
+                if (cmdHandle != nint.Zero)
+                {
+                    if (SDL.WaitAndAcquireGPUSwapchainTexture(cmdHandle, GraphicsClient.Window.Handle, out nint swapchainTexture, out uint width, out uint height)
+                        && swapchainTexture != nint.Zero && 0 < width && 0 < height)
+                    {
+                        SDL.GPUColorTargetInfo colorTarget = new()
+                        {
+                            Texture = swapchainTexture,
+                            ClearColor = new SDL.FColor() { R = 0f, G = 0f, B = 0f, A = 1f },
+                            LoadOp = SDL.GPULoadOp.Clear,
+                            StoreOp = SDL.GPUStoreOp.Store,
+                        };
+                        GPURenderPass renderPass = new(SDL.BeginGPURenderPass(cmdHandle, [colorTarget], 1, nint.Zero));
+                        SDL.EndGPURenderPass(renderPass.Handle);
+                    }
+                    SDL.SubmitGPUCommandBuffer(cmdHandle);
+                }
 
                 Host.RequestLoadApp(Host.CurrentReference, new WorldAppParameters(World.Info));
             };
@@ -82,7 +98,6 @@ namespace TransportX.Worlds
 
             Host.Platform.Window.Update += OnUpdate;
             Host.Platform.Window.Render += OnRender;
-            Host.Platform.Window.Resize += OnResize;
 
             Save save = Save.Import();
             if (save.FreeViewpointPose.HasValue)
@@ -110,7 +125,6 @@ namespace TransportX.Worlds
         {
             Host.Platform.Window.Update -= OnUpdate;
             Host.Platform.Window.Render -= OnRender;
-            Host.Platform.Window.Resize -= OnResize;
 
             ReloadKeyObserver.Dispose();
             ViewpointInput.Dispose();
@@ -122,9 +136,6 @@ namespace TransportX.Worlds
 
             PhysicsHost.Dispose();
             Renderer.Dispose();
-
-            GraphicsHost.Context.ClearState();
-            GraphicsHost.Context.Flush();
 
             GraphicsClient.Dispose();
             GraphicsHost.Dispose();
@@ -164,15 +175,6 @@ namespace TransportX.Worlds
             RenderTimeManager.Tick(TimeSpan.FromSeconds(deltaTime));
 
             OnRender(RenderTimeManager.DeltaTime);
-            GraphicsClient.SwapChain!.Present(1, PresentFlags.None);
-        }
-
-        private void OnResize(SizeI size)
-        {
-            if (0 < size.Width && 0 < size.Height)
-            {
-                GraphicsClient.Resize(size.Width, size.Height);
-            }
         }
 
         protected virtual void OnSubTick(TimeSpan elapsed)

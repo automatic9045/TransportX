@@ -6,9 +6,8 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D11;
-
 using TransportX.Diagnostics;
+using TransportX.Rendering.Backend.SDL;
 using TransportX.Rendering.Importing;
 
 namespace TransportX.Rendering
@@ -21,25 +20,25 @@ namespace TransportX.Rendering
         internal SkiaTextureFactory SkiaFactory { get; }
         internal DDSTextureFactory DDSFactory { get; }
 
-        public TextureFactory(ID3D11DeviceContext context)
+        public TextureFactory(GPUDevice device)
         {
-            RawFactory = new RawTextureFactory(context);
-            SkiaFactory = new SkiaTextureFactory(context);
-            DDSFactory = new DDSTextureFactory(context.Device);
+            RawFactory = new RawTextureFactory(device);
+            SkiaFactory = new SkiaTextureFactory(device);
+            DDSFactory = new DDSTextureFactory(device);
         }
 
-        public ID3D11ShaderResourceView CreateFromFile(string filePath, bool isLinear, IErrorCollector errorCollector)
+        public GPUTexture CreateFromFile(string filePath, bool isLinear, IErrorCollector errorCollector)
         {
             string extension = Path.GetExtension(filePath).ToLowerInvariant();
-            ID3D11ShaderResourceView shaderResourceView = extension switch
+            GPUTexture texture = extension switch
             {
                 ".dds" => DDSFactory.CreateFromFile(filePath),
                 _ => SkiaFactory.CreateFromFile(filePath, isLinear, errorCollector),
             };
-            return shaderResourceView;
+            return texture;
         }
 
-        internal ID3D11ShaderResourceView CreateFromMemory(EmbeddedTexture embeddedTexture, bool isLinear, IErrorCollector errorCollector)
+        internal GPUTexture CreateFromMemory(EmbeddedTexture embeddedTexture, bool isLinear, IErrorCollector errorCollector)
         {
             switch (embeddedTexture.Format)
             {
@@ -73,7 +72,7 @@ namespace TransportX.Rendering
             }
         }
 
-        internal ID3D11ShaderResourceView? CreateMergedFromReferences(TextureReference? rRef, TextureReference? gRef, TextureReference? bRef,
+        internal GPUTexture? CreateMergedFromReferences(TextureReference? rRef, TextureReference? gRef, TextureReference? bRef,
             string baseDirectory, IReadOnlyDictionary<string, EmbeddedTexture> embeddedTextures, bool isLinear, IErrorCollector errorCollector)
         {
             if (!rRef.HasValue && !gRef.HasValue && !bRef.HasValue) return null;
@@ -144,7 +143,7 @@ namespace TransportX.Rendering
             }
         }
 
-        public ID3D11ShaderResourceView? CreateMergedFromFiles(string? rFilePath, string? gFilePath, string? bFilePath, bool isLinear, IErrorCollector errorCollector)
+        public GPUTexture? CreateMergedFromFiles(string? rFilePath, string? gFilePath, string? bFilePath, bool isLinear, IErrorCollector errorCollector)
         {
             if (rFilePath is null && gFilePath is null && bFilePath is null) return null;
             if (rFilePath is not null && rFilePath == gFilePath && gFilePath == bFilePath) return CreateFromFile(bFilePath, isLinear, errorCollector);

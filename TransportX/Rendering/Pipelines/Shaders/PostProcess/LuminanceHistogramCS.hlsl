@@ -1,6 +1,6 @@
-Texture2D<float4> HDRTexture : register(t0);
-Texture2D<float2> RawShadowDepthTexture : register(t1);
-RWByteAddressBuffer HistogramBuffer : register(u0);
+Texture2D<float4> HDRTexture : register(t0, space0);
+Texture2D<float2> RawShadowDepthTexture : register(t1, space0);
+RWByteAddressBuffer HistogramBuffer : register(u0, space1);
 
 static const uint BIN_COUNT = 64;
 static const float MIN_LOG_LUM = -8.0;

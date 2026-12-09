@@ -1,4 +1,4 @@
-﻿cbuffer MaterialBuffer : register(b0)
+﻿cbuffer MaterialBuffer : register(b0, space3)
 {
     float4 BaseColor;
 }

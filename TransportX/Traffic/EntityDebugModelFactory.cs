@@ -5,15 +5,14 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D11;
-
 using TransportX.Rendering;
+using TransportX.Rendering.Backend.SDL;
 
 namespace TransportX.Traffic
 {
     public static class EntityDebugModelFactory
     {
-        public static WireframeDebugModel CreateDebugModel(this ITrafficEntity entity, ID3D11Device device)
+        public static WireframeDebugModel CreateDebugModel(this ITrafficEntity entity, GPUDevice device)
         {
             Vector3 min = new(-entity.Width / 2, 0, -entity.Length);
             Vector3 max = new(entity.Width / 2, entity.Height, 0);

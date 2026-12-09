@@ -1,15 +1,16 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D;
-using Vortice.Direct3D11;
+using SDL3;
 using Vortice.Mathematics;
 
 using TransportX.Cameras;
 using TransportX.Rendering.Backend;
+using TransportX.Rendering.Backend.SDL;
 using TransportX.Spatial;
 using TransportX.Worlds;
 
@@ -17,104 +18,102 @@ namespace TransportX.Rendering.Pipelines
 {
     public class DebugPass : IRenderPass
     {
-        private static readonly RenderLayer[] DebugLayers = Enum.GetValues<RenderLayer>().Where(layer => layer != RenderLayer.Normal).ToArray();
+        private static readonly RenderLayer[] DebugLayers = [.. Enum.GetValues<RenderLayer>().Where(layer => layer != RenderLayer.Normal)];
 
 
         protected readonly RenderResourceSet Resources;
-
-        protected readonly GraphicsPipelineState PipelineState;
-
+        protected readonly GPUGraphicsPipeline Pipeline;
         protected readonly RenderQueue RenderQueue = new();
 
-        public DebugPass(RenderResourceSet resources)
+        public unsafe DebugPass(RenderResourceSet resources)
         {
             Resources = resources;
-            ID3D11Device device = Resources.Context.DeviceContext.Device;
+            GPUDevice device = Resources.Context.Device;
 
+            using GPUShader vertexShader = ShaderFactory.CreateGraphicsShader(device, "VS.hlsl", "main", ShaderCross.ShaderStage.Vertex);
+            using GPUShader fragmentShader = ShaderFactory.CreateGraphicsShader(device, "DebugPS.hlsl", "main", ShaderCross.ShaderStage.Fragment);
 
-            using Blob vsBlob = ShaderFactory.CompileFromResource("VS.hlsl", "main", "VS", "vs_5_0");
-            ID3D11VertexShader vertexShader = device.CreateVertexShader(vsBlob);
+            ReadOnlySpan<SDL.GPUVertexBufferDescription> vertexBuffers = IRenderer.DefaultVertexBufferDescriptions;
+            ReadOnlySpan<SDL.GPUVertexAttribute> vertexAttributes = IRenderer.DefaultVertexAttributes;
 
-            using Blob psBlob = ShaderFactory.CompileFromResource("DebugPS.hlsl", "main", "DebugPS", "ps_5_0");
-            ID3D11PixelShader pixelShader = device.CreatePixelShader(psBlob);
-
-            ID3D11InputLayout inputLayout = device.CreateInputLayout(IRenderer.DefaultInputElements.ToArray(), vsBlob);
-
-            RasterizerDescription rasterizerDesc = new()
+            SDL.GPUColorTargetDescription colorTargetDesc = new()
             {
-                AntialiasedLineEnable = false,
-                CullMode = CullMode.None,
-                DepthBias = 0,
-                DepthBiasClamp = 0,
-                DepthClipEnable = true,
-                FillMode = FillMode.Wireframe,
-                FrontCounterClockwise = false,
-                MultisampleEnable = false,
-                ScissorEnable = false,
-                SlopeScaledDepthBias = 0,
+                Format = Resources.Context.SwapchainFormat,
+                BlendState = new SDL.GPUColorTargetBlendState()
+                {
+                    SrcColorBlendFactor = SDL.GPUBlendFactor.SrcAlpha,
+                    DstColorBlendFactor = SDL.GPUBlendFactor.OneMinusSrcAlpha,
+                    ColorBlendOp = SDL.GPUBlendOp.Add,
+                    SrcAlphaBlendFactor = SDL.GPUBlendFactor.One,
+                    DstAlphaBlendFactor = SDL.GPUBlendFactor.Zero,
+                    AlphaBlendOp = SDL.GPUBlendOp.Add,
+                    EnableBlend = true,
+                },
             };
-            ID3D11RasterizerState rasterizerState = device.CreateRasterizerState(rasterizerDesc);
 
-            BlendDescription blendDesc = new()
+            fixed (SDL.GPUVertexBufferDescription* pVertexBuffers = vertexBuffers)
+            fixed (SDL.GPUVertexAttribute* pVertexAttributes = vertexAttributes)
             {
-                AlphaToCoverageEnable = false,
-                IndependentBlendEnable = false,
-            };
-            blendDesc.RenderTarget[0] = new RenderTargetBlendDescription()
-            {
-                BlendEnable = true,
-                SourceBlend = Blend.SourceAlpha,
-                DestinationBlend = Blend.InverseSourceAlpha,
-                BlendOperation = BlendOperation.Add,
-                SourceBlendAlpha = Blend.One,
-                DestinationBlendAlpha = Blend.Zero,
-                BlendOperationAlpha = BlendOperation.Add,
-                RenderTargetWriteMask = ColorWriteEnable.All,
-            };
-            ID3D11BlendState blendState = device.CreateBlendState(blendDesc);
+                SDL.GPUGraphicsPipelineCreateInfo pipelineInfo = new()
+                {
+                    VertexShader = vertexShader.Handle,
+                    FragmentShader = fragmentShader.Handle,
+                    VertexInputState = new SDL.GPUVertexInputState()
+                    {
+                        VertexBufferDescriptions = (nint)pVertexBuffers,
+                        NumVertexBuffers = (uint)vertexBuffers.Length,
+                        VertexAttributes = (nint)pVertexAttributes,
+                        NumVertexAttributes = (uint)vertexAttributes.Length,
+                    },
+                    PrimitiveType = SDL.GPUPrimitiveType.LineList,
+                    RasterizerState = new SDL.GPURasterizerState()
+                    {
+                        FillMode = SDL.GPUFillMode.Line,
+                        CullMode = SDL.GPUCullMode.None,
+                        FrontFace = SDL.GPUFrontFace.Clockwise,
+                        EnableDepthClip = true,
+                    },
+                    MultisampleState = new SDL.GPUMultisampleState()
+                    {
+                        SampleCount = SDL.GPUSampleCount.SampleCount1,
+                    },
+                    DepthStencilState = new SDL.GPUDepthStencilState()
+                    {
+                        EnableDepthTest = false,
+                        EnableDepthWrite = false,
+                        EnableStencilTest = false,
+                    },
+                    TargetInfo = new SDL.GPUGraphicsPipelineTargetInfo()
+                    {
+                        ColorTargetDescriptions = (nint)(&colorTargetDesc),
+                        NumColorTargets = 1,
+                        HasDepthStencilTarget = false,
+                    },
+                };
 
-            DepthStencilDescription depthStencilDesc = new()
-            {
-                DepthEnable = false,
-                DepthWriteMask = DepthWriteMask.Zero,
-                StencilEnable = false,
-            };
-            ID3D11DepthStencilState depthStencilState = device.CreateDepthStencilState(depthStencilDesc);
-
-            PipelineState = new GraphicsPipelineState()
-            {
-                VertexShader = vertexShader,
-                PixelShader = pixelShader,
-                InputLayout = inputLayout,
-                RasterizerState = rasterizerState,
-                BlendState = blendState,
-                DepthStencilState = depthStencilState,
-                PrimitiveTopology = PrimitiveTopology.LineList,
-            };
+                nint pipelineHandle = SDL.CreateGPUGraphicsPipeline(device.Handle, pipelineInfo);
+                if (pipelineHandle == nint.Zero)
+                {
+                    throw new InvalidOperationException($"デバッグパイプラインの作成に失敗しました: {SDL.GetError()}");
+                }
+                Pipeline = new GPUGraphicsPipeline(device, pipelineHandle);
+            }
         }
 
         public void Dispose()
         {
             RenderQueue.Dispose();
-            PipelineState.Dispose();
+            Pipeline.Dispose();
         }
 
-        public void Execute(in RenderPassContext context, WorldBase world)
+        public unsafe void Execute(in RenderPassContext context, WorldBase world)
         {
             if (context.ViewportSize.Width == 0 || context.ViewportSize.Height == 0) return;
 
-            ID3D11DeviceContext deviceContext = Resources.Context.DeviceContext;
+            Matrix4x4 viewProjection = context.ViewContext.View * context.ViewContext.Projection;
+            FrustumCullingVolume culler = new(new BoundingFrustum(viewProjection));
 
-            deviceContext.OMSetRenderTargets(context.Surface.RenderTarget!, null);
-            deviceContext.RSSetViewport(0, 0, context.ViewportSize.Width, context.ViewportSize.Height);
-
-            deviceContext.VSSetConstantBuffer(MainShaderSlots.VertexConstants.Scene, Resources.SceneBuffer);
-            deviceContext.PSSetConstantBuffer(MainShaderSlots.PixelConstants.Material, Resources.MaterialBuffer);
-
-            Resources.Context.ApplyState(PipelineState);
-
-            FrustumCullingVolume culler = new(new BoundingFrustum(context.ViewContext.View * context.ViewContext.Projection));
-
+            bool anyLayerVisible = false;
             foreach (RenderLayer layer in DebugLayers)
             {
                 switch (layer)
@@ -132,17 +131,66 @@ namespace TransportX.Rendering.Pipelines
                         break;
                 }
 
-                RenderQueue.SubmitChunks(deviceContext, context.ViewContext, culler, world.Chunks, layer, RenderPassPurpose.Debug, context.Options.DrawChunkCount);
-                RenderQueue.SubmitBodies(deviceContext, context.ViewContext, culler, world.Bodies, layer, RenderPassPurpose.Debug);
-
-                RenderQueue.Render(new DrawContext()
-                {
-                    DeviceContext = deviceContext,
-                    InstanceBuffer = Resources.InstanceBuffer,
-                    MaterialBuffer = Resources.MaterialBuffer,
-                });
-                RenderQueue.Clear();
+                anyLayerVisible = true;
+                RenderQueue.SubmitChunks(Resources.Context.Device, context.ViewContext, culler, world.Chunks, layer, RenderPassPurpose.Debug, context.Options.DrawChunkCount);
+                RenderQueue.SubmitBodies(Resources.Context.Device, context.ViewContext, culler, world.Bodies, layer, RenderPassPurpose.Debug);
             }
+
+            if (!anyLayerVisible) return;
+
+            nint swapchainTexture = Resources.Context.SwapchainTexture;
+            if (swapchainTexture == nint.Zero)
+            {
+                RenderQueue.Clear();
+                return;
+            }
+
+            SizeI swapchainSize = Resources.Context.SwapchainSize;
+            GPUCommandBuffer cmd = Resources.Context.CommandBuffer;
+
+            RenderQueue.Upload(Resources.Context.Device, cmd, Resources.InstanceBuffer);
+
+            SDL.GPUColorTargetInfo colorTarget = new()
+            {
+                Texture = swapchainTexture,
+                LoadOp = SDL.GPULoadOp.Load,
+                StoreOp = SDL.GPUStoreOp.Store,
+            };
+            GPURenderPass renderPass = new(SDL.BeginGPURenderPass(cmd.Handle, [colorTarget], 1, nint.Zero));
+            SDL.BindGPUGraphicsPipeline(renderPass.Handle, Pipeline.Handle);
+            SDL.SetGPUViewport(renderPass.Handle, new SDL.GPUViewport()
+            {
+                X = 0,
+                Y = 0,
+                W = swapchainSize.Width,
+                H = swapchainSize.Height,
+                MinDepth = 0,
+                MaxDepth = 1,
+            });
+
+            SceneConstants sceneConstants = new()
+            {
+                ViewProjection = Matrix4x4.Transpose(viewProjection),
+                CameraPosition = context.ViewContext.WorldPose.Pose.Position,
+                LightColor = world.DirectionalLight.Color.ToLinear(),
+                LightDirection = world.DirectionalLight.Direction,
+                LightIntensity = world.DirectionalLight.Intensity * 0.001f,
+                PassFlags = (uint)context.Flags,
+                OutputMode = (uint)context.OutputMode,
+                ViewportSizeInverse = new Vector2(1f / context.ViewportSize.Width, 1f / context.ViewportSize.Height),
+            };
+            SDL.PushGPUVertexUniformData(cmd.Handle, MainShaderSlots.VertexConstants.Scene, (nint)(&sceneConstants), (uint)sizeof(SceneConstants));
+
+            RenderQueue.Render(new DrawContext()
+            {
+                CommandBuffer = cmd,
+                RenderPass = renderPass,
+                InstanceBuffer = Resources.InstanceBuffer.Buffer,
+                BindMaterial = true,
+            });
+
+            SDL.EndGPURenderPass(renderPass.Handle);
+            RenderQueue.Clear();
         }
     }
 }

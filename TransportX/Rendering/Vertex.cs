@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -6,24 +6,31 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D11;
-using Vortice.DXGI;
+using SDL3;
 
 namespace TransportX.Rendering
 {
     [StructLayout(LayoutKind.Sequential)]
     public struct Vertex
     {
-        private static readonly InputElementDescription[] InputElementsKey = [
-            new InputElementDescription("POSITION", 0, Format.R32G32B32_Float, 0, 0, InputClassification.PerVertexData, 0),
-            new InputElementDescription("COLOR", 0, Format.R32G32B32A32_Float, InputElementDescription.AppendAligned, 0, InputClassification.PerVertexData, 0),
-            new InputElementDescription("NORMAL", 0, Format.R32G32B32_Float, InputElementDescription.AppendAligned, 0, InputClassification.PerVertexData, 0),
-            new InputElementDescription("TANGENT", 0, Format.R32G32B32A32_Float, InputElementDescription.AppendAligned, 0, InputClassification.PerVertexData, 0),
-            new InputElementDescription("TEXCOORD", 0, Format.R32G32_Float, InputElementDescription.AppendAligned, 0, InputClassification.PerVertexData, 0),
-        ];
-        public static ReadOnlySpan<InputElementDescription> InputElements => InputElementsKey;
-
         public static readonly int Size = Marshal.SizeOf<Vertex>();
+
+        public static readonly SDL.GPUVertexBufferDescription BufferDescription = new()
+        {
+            Slot = 0,
+            Pitch = (uint)Size,
+            InputRate = SDL.GPUVertexInputRate.Vertex,
+            InstanceStepRate = 0,
+        };
+
+        private static readonly SDL.GPUVertexAttribute[] AttributesKey = [
+            new() { Location = 0, BufferSlot = 0, Format = SDL.GPUVertexElementFormat.Float3, Offset = 0 },
+            new() { Location = 1, BufferSlot = 0, Format = SDL.GPUVertexElementFormat.Float4, Offset = 12 },
+            new() { Location = 2, BufferSlot = 0, Format = SDL.GPUVertexElementFormat.Float3, Offset = 28 },
+            new() { Location = 3, BufferSlot = 0, Format = SDL.GPUVertexElementFormat.Float4, Offset = 40 },
+            new() { Location = 4, BufferSlot = 0, Format = SDL.GPUVertexElementFormat.Float2, Offset = 56 },
+        ];
+        public static ReadOnlySpan<SDL.GPUVertexAttribute> Attributes => AttributesKey;
 
 
         public Vector3 Position;

@@ -1,5 +1,5 @@
-RWTexture2D<float> LuminanceOutput : register(u0);
-RWByteAddressBuffer HistogramBuffer : register(u1);
+RWTexture2D<float> LuminanceOutput : register(u0, space1);
+RWByteAddressBuffer HistogramBuffer : register(u1, space1);
 
 static const uint BIN_COUNT = 64;
 static const float MIN_LOG_LUM = -8.0;
@@ -13,6 +13,7 @@ groupshared uint SharedBins[BIN_COUNT];
 void main(uint groupIndex : SV_GroupIndex)
 {
     SharedBins[groupIndex] = HistogramBuffer.Load(groupIndex * 4);
+    HistogramBuffer.Store(groupIndex * 4, 0);
     GroupMemoryBarrierWithGroupSync();
 
     if (groupIndex != 0)

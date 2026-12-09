@@ -7,12 +7,11 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D;
-using Vortice.Direct3D11;
-using Vortice.DXGI;
+using SDL3;
 using Vortice.Mathematics;
 
 using TransportX.Rendering.Backend;
+using TransportX.Rendering.Backend.SDL;
 using TransportX.Rendering.Importing;
 using TransportX.Spatial;
 using TransportX.Worlds;
@@ -28,199 +27,150 @@ namespace TransportX.Rendering.Pipelines
 
         protected readonly RenderResourceSet Resources;
 
-        protected readonly GraphicsPipelineState PipelineState;
-        protected readonly ID3D11SamplerState TextureSamplerState;
-        protected readonly ID3D11SamplerState BrdfSamplerState;
-        protected readonly RenderTextureArray CubeTexture;
-        protected readonly ID3D11ShaderResourceView BrdfLutTexture;
+        protected readonly GPUGraphicsPipeline Pipeline;
+        protected readonly GPUSampler TextureSampler;
+        protected readonly GPUSampler BrdfSampler;
+        protected readonly RenderTarget CubeTexture;
+        protected readonly GPUTexture BrdfLutTexture;
 
-        private readonly ID3D11ComputeShader IrradianceShader;
-        private readonly ID3D11ComputeShader PrefilterEnvShader;
-        private readonly ID3D11Buffer PrefilterBuffer;
+        private readonly GPUComputePipeline IrradiancePipeline;
+        private readonly GPUComputePipeline PrefilterEnvPipeline;
 
-        private readonly ID3D11Texture2D IrradianceTexture;
-        private readonly ID3D11ShaderResourceView IrradianceSRV;
-        private readonly ID3D11UnorderedAccessView IrradianceUAV;
-
-        private readonly ID3D11Texture2D PrefilteredTexture;
-        private readonly ID3D11ShaderResourceView PrefilteredSRV;
-        private readonly ID3D11UnorderedAccessView[] PrefilteredUAVs;
+        private readonly GPUTexture IrradianceTexture;
+        private readonly GPUTexture PrefilteredTexture;
 
         protected readonly RenderQueue RenderQueue = new();
 
         public bool IsGenerated { get; private set; } = false;
 
-        public IBLPass(RenderResourceSet resources)
+        public unsafe IBLPass(RenderResourceSet resources)
         {
             Resources = resources;
-            ID3D11Device device = Resources.Context.DeviceContext.Device;
+            GPUDevice device = Resources.Context.Device;
 
+            using GPUShader vertexShader = ShaderFactory.CreateGraphicsShader(device, "VS.hlsl", "main", ShaderCross.ShaderStage.Vertex);
+            using GPUShader fragmentShader = ShaderFactory.CreateGraphicsShader(device, "PS.hlsl", "main", ShaderCross.ShaderStage.Fragment);
 
-            using Blob vsBlob = ShaderFactory.CompileFromResource("VS.hlsl", "main", "VS", "vs_5_0");
-            ID3D11VertexShader vertexShader = device.CreateVertexShader(vsBlob);
-
-            using Blob psBlob = ShaderFactory.CompileFromResource("PS.hlsl", "main", "PS", "ps_5_0");
-            ID3D11PixelShader pixelShader = device.CreatePixelShader(psBlob);
-
-            ID3D11InputLayout inputLayout = device.CreateInputLayout(IRenderer.DefaultInputElements.ToArray(), vsBlob);
-
-            RasterizerDescription rasterizerDesc = new()
+            ReadOnlySpan<SDL.GPUVertexBufferDescription> vertexBuffers = IRenderer.DefaultVertexBufferDescriptions;
+            ReadOnlySpan<SDL.GPUVertexAttribute> vertexAttributes = IRenderer.DefaultVertexAttributes;
+            SDL.GPUColorTargetDescription colorTargetDesc = new()
             {
-                AntialiasedLineEnable = false,
-                CullMode = CullMode.Back,
-                DepthBias = 0,
-                DepthBiasClamp = 0,
-                DepthClipEnable = true,
-                FillMode = FillMode.Solid,
-                FrontCounterClockwise = false,
-                MultisampleEnable = false,
-                ScissorEnable = false,
-                SlopeScaledDepthBias = 0,
-            };
-            ID3D11RasterizerState rasterizerState = device.CreateRasterizerState(rasterizerDesc);
-
-            PipelineState = new GraphicsPipelineState()
-            {
-                VertexShader = vertexShader,
-                PixelShader = pixelShader,
-                InputLayout = inputLayout,
-                RasterizerState = rasterizerState,
-                BlendState = null,
-                DepthStencilState = null,
-                PrimitiveTopology = PrimitiveTopology.TriangleList
+                Format = SDL.GPUTextureFormat.R16G16B16A16Float,
             };
 
-            using Blob irradianceCSBlob = ShaderFactory.CompileFromResource("IBL.IrradianceCS.hlsl", "main", "CS", "cs_5_0");
-            IrradianceShader = device.CreateComputeShader(irradianceCSBlob);
-
-            using Blob prefilterEnvCSBlob = ShaderFactory.CompileFromResource("IBL.PrefilterEnvCS.hlsl", "main", "CS", "cs_5_0");
-            PrefilterEnvShader = device.CreateComputeShader(prefilterEnvCSBlob);
-
-            BufferDescription prefilterBufferDesc = new()
+            fixed (SDL.GPUVertexBufferDescription* pVertexBuffers = vertexBuffers)
+            fixed (SDL.GPUVertexAttribute* pVertexAttributes = vertexAttributes)
             {
-                Usage = ResourceUsage.Default,
-                ByteWidth = (uint)PrefilterConstants.Size,
-                BindFlags = BindFlags.ConstantBuffer,
-                CPUAccessFlags = CpuAccessFlags.None,
-            };
-            PrefilterBuffer = device.CreateBuffer(prefilterBufferDesc);
+                SDL.GPUGraphicsPipelineCreateInfo pipelineInfo = new()
+                {
+                    VertexShader = vertexShader.Handle,
+                    FragmentShader = fragmentShader.Handle,
+                    VertexInputState = new SDL.GPUVertexInputState()
+                    {
+                        VertexBufferDescriptions = (nint)pVertexBuffers,
+                        NumVertexBuffers = (uint)vertexBuffers.Length,
+                        VertexAttributes = (nint)pVertexAttributes,
+                        NumVertexAttributes = (uint)vertexAttributes.Length,
+                    },
+                    PrimitiveType = SDL.GPUPrimitiveType.TriangleList,
+                    RasterizerState = new SDL.GPURasterizerState()
+                    {
+                        FillMode = SDL.GPUFillMode.Fill,
+                        CullMode = SDL.GPUCullMode.Back,
+                        FrontFace = SDL.GPUFrontFace.Clockwise,
+                        EnableDepthClip = true,
+                    },
+                    MultisampleState = new SDL.GPUMultisampleState()
+                    {
+                        SampleCount = SDL.GPUSampleCount.SampleCount1,
+                    },
+                    DepthStencilState = new SDL.GPUDepthStencilState()
+                    {
+                        EnableDepthTest = false,
+                        EnableDepthWrite = false,
+                        EnableStencilTest = false,
+                    },
+                    TargetInfo = new SDL.GPUGraphicsPipelineTargetInfo()
+                    {
+                        ColorTargetDescriptions = (nint)(&colorTargetDesc),
+                        NumColorTargets = 1,
+                        HasDepthStencilTarget = false,
+                    },
+                };
 
+                nint pipelineHandle = SDL.CreateGPUGraphicsPipeline(device.Handle, pipelineInfo);
+                if (pipelineHandle == nint.Zero)
+                {
+                    throw new InvalidOperationException($"IBL パイプラインの作成に失敗しました: {SDL.GetError()}");
+                }
+                Pipeline = new GPUGraphicsPipeline(device, pipelineHandle);
+            }
 
-            SamplerDescription textureSamplerDesc = new()
+            IrradiancePipeline = ShaderFactory.CreateComputePipeline(device, "IBL.IrradianceCS.hlsl", "main");
+            PrefilterEnvPipeline = ShaderFactory.CreateComputePipeline(device, "IBL.PrefilterEnvCS.hlsl", "main");
+
+            TextureSampler = new GPUSampler(device, new SDL.GPUSamplerCreateInfo()
             {
-                Filter = Filter.Anisotropic,
+                MinFilter = SDL.GPUFilter.Linear,
+                MagFilter = SDL.GPUFilter.Linear,
+                MipmapMode = SDL.GPUSamplerMipmapMode.Linear,
+                AddressModeU = SDL.GPUSamplerAddressMode.Repeat,
+                AddressModeV = SDL.GPUSamplerAddressMode.Repeat,
+                AddressModeW = SDL.GPUSamplerAddressMode.Repeat,
                 MaxAnisotropy = 16,
-                AddressU = TextureAddressMode.Wrap,
-                AddressV = TextureAddressMode.Wrap,
-                AddressW = TextureAddressMode.Wrap,
-                ComparisonFunc = ComparisonFunction.Never,
-                MinLOD = 0,
-                MaxLOD = float.MaxValue,
-            };
-            TextureSamplerState = device.CreateSamplerState(textureSamplerDesc);
+                MinLod = 0,
+                MaxLod = float.MaxValue,
+                EnableAnisotropy = true,
+            });
 
-            SamplerDescription brdfSamplerDesc = new()
+            BrdfSampler = new GPUSampler(device, new SDL.GPUSamplerCreateInfo()
             {
-                Filter = Filter.MinMagMipLinear,
-                AddressU = TextureAddressMode.Clamp,
-                AddressV = TextureAddressMode.Clamp,
-                AddressW = TextureAddressMode.Clamp,
-                ComparisonFunc = ComparisonFunction.Never,
-                MinLOD = 0,
-                MaxLOD = float.MaxValue,
-            };
-            BrdfSamplerState = device.CreateSamplerState(brdfSamplerDesc);
+                MinFilter = SDL.GPUFilter.Linear,
+                MagFilter = SDL.GPUFilter.Linear,
+                MipmapMode = SDL.GPUSamplerMipmapMode.Linear,
+                AddressModeU = SDL.GPUSamplerAddressMode.ClampToEdge,
+                AddressModeV = SDL.GPUSamplerAddressMode.ClampToEdge,
+                AddressModeW = SDL.GPUSamplerAddressMode.ClampToEdge,
+                MinLod = 0,
+                MaxLod = float.MaxValue,
+            });
 
-            Texture2DDescription cubeTextureDesc = new()
+            uint cubeMipLevels = uint.Log2(EnvironmentResolution) + 1;
+            CubeTexture = new RenderTarget(device, new SDL.GPUTextureCreateInfo()
             {
+                Type = SDL.GPUTextureType.TextureTypeCube,
+                Format = SDL.GPUTextureFormat.R16G16B16A16Float,
+                Usage = SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler,
                 Width = EnvironmentResolution,
                 Height = EnvironmentResolution,
-                MipLevels = 0,
-                ArraySize = 6,
-                Format = Format.R16G16B16A16_Float,
-                SampleDescription = new SampleDescription(1, 0),
-                Usage = ResourceUsage.Default,
-                BindFlags = BindFlags.RenderTarget | BindFlags.ShaderResource,
-                CPUAccessFlags = CpuAccessFlags.None,
-                MiscFlags = ResourceOptionFlags.TextureCube | ResourceOptionFlags.GenerateMips,
-            };
-            CubeTexture = new RenderTextureArray(device, cubeTextureDesc, 6);
+                LayerCountOrDepth = 6,
+                NumLevels = cubeMipLevels,
+                SampleCount = SDL.GPUSampleCount.SampleCount1,
+            });
 
-            Texture2DDescription irradianceDesc = new()
+            IrradianceTexture = new GPUTexture(device, new SDL.GPUTextureCreateInfo()
             {
+                Type = SDL.GPUTextureType.TextureTypeCube,
+                Format = SDL.GPUTextureFormat.R16G16B16A16Float,
+                Usage = SDL.GPUTextureUsageFlags.Sampler | SDL.GPUTextureUsageFlags.ComputeStorageWrite,
                 Width = IrradianceResolution,
                 Height = IrradianceResolution,
-                MipLevels = 1,
-                ArraySize = 6,
-                Format = Format.R16G16B16A16_Float,
-                SampleDescription = new SampleDescription(1, 0),
-                Usage = ResourceUsage.Default,
-                BindFlags = BindFlags.ShaderResource | BindFlags.UnorderedAccess,
-                CPUAccessFlags = CpuAccessFlags.None,
-                MiscFlags = ResourceOptionFlags.TextureCube,
-            };
-            IrradianceTexture = device.CreateTexture2D(irradianceDesc);
-            IrradianceSRV = device.CreateShaderResourceView(IrradianceTexture, new ShaderResourceViewDescription()
-            {
-                Format = irradianceDesc.Format,
-                ViewDimension = ShaderResourceViewDimension.TextureCube,
-                TextureCube = new TextureCubeShaderResourceView()
-                {
-                    MipLevels = 1,
-                    MostDetailedMip = 0,
-                },
-            });
-            IrradianceUAV = device.CreateUnorderedAccessView(IrradianceTexture, new UnorderedAccessViewDescription()
-            {
-                Format = irradianceDesc.Format,
-                ViewDimension = UnorderedAccessViewDimension.Texture2DArray,
-                Texture2DArray = new Texture2DArrayUnorderedAccessView()
-                {
-                    MipSlice = 0,
-                    FirstArraySlice = 0,
-                    ArraySize = 6,
-                },
+                LayerCountOrDepth = 6,
+                NumLevels = 1,
+                SampleCount = SDL.GPUSampleCount.SampleCount1,
             });
 
-            Texture2DDescription prefilteredDesc = new()
+            PrefilteredTexture = new GPUTexture(device, new SDL.GPUTextureCreateInfo()
             {
+                Type = SDL.GPUTextureType.TextureTypeCube,
+                Format = SDL.GPUTextureFormat.R16G16B16A16Float,
+                Usage = SDL.GPUTextureUsageFlags.Sampler | SDL.GPUTextureUsageFlags.ComputeStorageWrite,
                 Width = EnvironmentResolution,
                 Height = EnvironmentResolution,
-                MipLevels = PrefilterMipLevels,
-                ArraySize = 6,
-                Format = Format.R16G16B16A16_Float,
-                SampleDescription = new SampleDescription(1, 0),
-                Usage = ResourceUsage.Default,
-                BindFlags = BindFlags.ShaderResource | BindFlags.UnorderedAccess,
-                CPUAccessFlags = CpuAccessFlags.None,
-                MiscFlags = ResourceOptionFlags.TextureCube,
-            };
-            PrefilteredTexture = device.CreateTexture2D(prefilteredDesc);
-            PrefilteredSRV = device.CreateShaderResourceView(PrefilteredTexture, new ShaderResourceViewDescription()
-            {
-                Format = prefilteredDesc.Format,
-                ViewDimension = ShaderResourceViewDimension.TextureCube,
-                TextureCube = new TextureCubeShaderResourceView()
-                {
-                    MipLevels = PrefilterMipLevels,
-                    MostDetailedMip = 0,
-                },
+                LayerCountOrDepth = 6,
+                NumLevels = PrefilterMipLevels,
+                SampleCount = SDL.GPUSampleCount.SampleCount1,
             });
-            PrefilteredUAVs = new ID3D11UnorderedAccessView[PrefilterMipLevels];
-            for (int mip = 0; mip < PrefilterMipLevels; mip++)
-            {
-                PrefilteredUAVs[mip] = device.CreateUnorderedAccessView(PrefilteredTexture, new UnorderedAccessViewDescription()
-                {
-                    Format = prefilteredDesc.Format,
-                    ViewDimension = UnorderedAccessViewDimension.Texture2DArray,
-                    Texture2DArray = new Texture2DArrayUnorderedAccessView()
-                    {
-                        MipSlice = (uint)mip,
-                        FirstArraySlice = 0,
-                        ArraySize = 6,
-                    },
-                });
-            }
 
             using Stream brdfLutStream = ShaderFactory.GetShaderStream("Brdf.dds")!;
             byte[] brdfLutData = new byte[brdfLutStream.Length];
@@ -231,22 +181,15 @@ namespace TransportX.Rendering.Pipelines
         public void Dispose()
         {
             RenderQueue.Dispose();
-            PipelineState.Dispose();
-            TextureSamplerState.Dispose();
-            BrdfSamplerState.Dispose();
+            Pipeline.Dispose();
+            TextureSampler.Dispose();
+            BrdfSampler.Dispose();
             CubeTexture.Dispose();
             BrdfLutTexture.Dispose();
 
-            IrradianceShader.Dispose();
-            PrefilterEnvShader.Dispose();
-            PrefilterBuffer.Dispose();
-
-            IrradianceUAV.Dispose();
-            IrradianceSRV.Dispose();
+            IrradiancePipeline.Dispose();
+            PrefilterEnvPipeline.Dispose();
             IrradianceTexture.Dispose();
-
-            for (int i = 0; i < PrefilteredUAVs.Length; i++) PrefilteredUAVs[i].Dispose();
-            PrefilteredSRV.Dispose();
             PrefilteredTexture.Dispose();
         }
 
@@ -264,33 +207,17 @@ namespace TransportX.Rendering.Pipelines
             Bind();
         }
 
-        private void Generate(WorldBase world, WorldPose cameraWorldPose, SizeI viewportSize)
+        private unsafe void Generate(WorldBase world, WorldPose cameraWorldPose, SizeI viewportSize)
         {
-            ID3D11DeviceContext deviceContext = Resources.Context.DeviceContext;
-
-            Viewport originalViewport = deviceContext.RSGetViewport();
-            deviceContext.RSSetViewport(0, 0, EnvironmentResolution, EnvironmentResolution);
-            deviceContext.PSSetSampler(MainShaderSlots.PixelTextures.EnvironmentIBL, TextureSamplerState);
-            deviceContext.PSSetSampler(MainShaderSlots.PixelTextures.BrdfLut, BrdfSamplerState);
-            deviceContext.PSSetSampler(MainShaderSlots.PixelTextures.IrradianceIBL, TextureSamplerState);
-            deviceContext.PSSetShaderResource(MainShaderSlots.PixelTextures.EnvironmentIBL, null!);
-            deviceContext.PSSetShaderResource(MainShaderSlots.PixelTextures.IrradianceIBL, null!);
-
-            Resources.Context.ApplyState(PipelineState);
+            GPUDevice device = Resources.Context.Device;
+            GPUCommandBuffer cmd = Resources.Context.CommandBuffer;
 
             EnvironmentConstants envConstants = new()
             {
                 IBLIntensity = 0,
                 IBLSaturation = world.DefaultEnvironment.IBL.Saturation,
             };
-            deviceContext.UpdateSubresource(envConstants, Resources.EnvironmentBuffer);
-
-            deviceContext.VSSetConstantBuffer(MainShaderSlots.VertexConstants.Scene, Resources.SceneBuffer);
-            deviceContext.PSSetConstantBuffer(MainShaderSlots.PixelConstants.Material, Resources.MaterialBuffer);
-            deviceContext.PSSetConstantBuffer(MainShaderSlots.PixelConstants.Environment, Resources.EnvironmentBuffer);
-            deviceContext.PSSetConstantBuffer(MainShaderSlots.PixelConstants.Scene, Resources.SceneBuffer);
-            deviceContext.PSSetSamplers(MainShaderSlots.PixelTextures.BaseColor, MainShaderSlots.PixelTextures.MaterialCount,
-                [TextureSamplerState, TextureSamplerState, TextureSamplerState, TextureSamplerState]);
+            CSMSamplingConstants csmConstants = Resources.Context.Shadow.Constants;
 
             Vector3 cameraPosition = cameraWorldPose.Pose.Position;
             Matrix4x4 projection = Matrix4x4.CreatePerspectiveFieldOfViewLeftHanded(float.Pi / 2, 1, 0.1f, 1000);
@@ -313,25 +240,18 @@ namespace TransportX.Rendering.Pipelines
                 Vector3.UnitY,
             ];
 
+            nint shadowMapHandle = Resources.Context.Shadow.MapTexture?.Handle ?? Resources.DummyTexture.Handle;
+            nint shadowSamplerHandle = Resources.Context.Shadow.ComparisonSampler?.Handle ?? Resources.LinearClampSampler.Handle;
+
+            Span<SDL.GPUTextureSamplerBinding> auxBindings = [
+                new() { Texture = Resources.DummyCubeTexture.Handle, Sampler = TextureSampler.Handle },
+                new() { Texture = BrdfLutTexture.Handle, Sampler = BrdfSampler.Handle },
+                new() { Texture = shadowMapHandle, Sampler = shadowSamplerHandle },
+                new() { Texture = Resources.DummyCubeTexture.Handle, Sampler = TextureSampler.Handle },
+            ];
             for (int i = 0; i < 6; i++)
             {
-                deviceContext.OMSetRenderTargets(CubeTexture.RenderTargetViews[i]);
-                deviceContext.ClearRenderTargetView(CubeTexture.RenderTargetViews[i], Colors.Gray);
-
                 Matrix4x4 view = Matrix4x4.CreateLookAtLeftHanded(cameraPosition, targets[i], ups[i]);
-
-                SceneConstants sceneConstants = new()
-                {
-                    ViewProjection = Matrix4x4.Transpose(view * projection),
-                    CameraPosition = cameraPosition,
-                    LightColor = world.DirectionalLight.Color.ToLinear(),
-                    LightDirection = world.DirectionalLight.Direction,
-                    LightIntensity = world.DirectionalLight.Intensity * 0.001f,
-                    PassFlags = (uint)RenderPassFlags.DisableShadows,
-                    OutputMode = (uint)RenderPassOutputMode.Forward,
-                    ViewportSizeInverse = new Vector2(1 / float.Max(1, viewportSize.Width), 1 / float.Max(1, viewportSize.Height)),
-                };
-                deviceContext.UpdateSubresource(sceneConstants, Resources.SceneBuffer);
 
                 ViewContext viewContext = new()
                 {
@@ -342,7 +262,7 @@ namespace TransportX.Rendering.Pipelines
 
                 TransformedDrawContext drawContext = new()
                 {
-                    DeviceContext = deviceContext,
+                    Device = device,
                     RenderQueue = RenderQueue,
                     ChunkOffset = ChunkIndex.Zero,
                     ViewContext = viewContext,
@@ -356,75 +276,158 @@ namespace TransportX.Rendering.Pipelines
                     model.Draw(drawContext);
                 }
 
-                RenderQueue.Render(new DrawContext()
+                RenderQueue.Upload(device, cmd, Resources.InstanceBuffer);
+
+                SDL.GPUColorTargetInfo colorTarget = new()
                 {
-                    DeviceContext = deviceContext,
-                    InstanceBuffer = Resources.InstanceBuffer,
-                    MaterialBuffer = Resources.MaterialBuffer,
+                    Texture = CubeTexture.Texture.Handle,
+                    LayerOrDepthPlane = (uint)i,
+                    ClearColor = new SDL.FColor { R = 0.5f, G = 0.5f, B = 0.5f, A = 1f },
+                    LoadOp = SDL.GPULoadOp.Clear,
+                    StoreOp = SDL.GPUStoreOp.Store,
+                };
+                GPURenderPass renderPass = new(SDL.BeginGPURenderPass(cmd.Handle, [colorTarget], 1, nint.Zero));
+
+                SDL.BindGPUGraphicsPipeline(renderPass.Handle, Pipeline.Handle);
+                SDL.SetGPUViewport(renderPass.Handle, new SDL.GPUViewport()
+                {
+                    X = 0,
+                    Y = 0,
+                    W = EnvironmentResolution,
+                    H = EnvironmentResolution,
+                    MinDepth = 0,
+                    MaxDepth = 1,
                 });
 
+                SceneConstants sceneConstants = new()
+                {
+                    ViewProjection = Matrix4x4.Transpose(view * projection),
+                    CameraPosition = cameraPosition,
+                    LightColor = world.DirectionalLight.Color.ToLinear(),
+                    LightDirection = world.DirectionalLight.Direction,
+                    LightIntensity = world.DirectionalLight.Intensity * 0.001f,
+                    PassFlags = (uint)RenderPassFlags.DisableShadows,
+                    OutputMode = (uint)RenderPassOutputMode.Forward,
+                    ViewportSizeInverse = new Vector2(1 / float.Max(1, viewportSize.Width), 1 / float.Max(1, viewportSize.Height)),
+                };
+
+                SDL.PushGPUVertexUniformData(cmd.Handle, MainShaderSlots.VertexConstants.Scene, (nint)(&sceneConstants), (uint)sizeof(SceneConstants));
+                SDL.PushGPUFragmentUniformData(cmd.Handle, MainShaderSlots.PixelConstants.Environment, (nint)(&envConstants), (uint)sizeof(EnvironmentConstants));
+                SDL.PushGPUFragmentUniformData(cmd.Handle, MainShaderSlots.PixelConstants.Scene, (nint)(&sceneConstants), (uint)sizeof(SceneConstants));
+                SDL.PushGPUFragmentUniformData(cmd.Handle, MainShaderSlots.PixelConstants.CSMSampling, (nint)(&csmConstants), (uint)sizeof(CSMSamplingConstants));
+                SDL.BindGPUFragmentSamplers(renderPass.Handle, MainShaderSlots.PixelTextures.EnvironmentIBL, auxBindings, 4);
+
+                RenderQueue.Render(new DrawContext()
+                {
+                    CommandBuffer = cmd,
+                    RenderPass = renderPass,
+                    InstanceBuffer = Resources.InstanceBuffer.Buffer,
+                    MaterialSampler = TextureSampler,
+                    DummyTexture = Resources.DummyTexture,
+                    BindMaterial = true,
+                });
+
+                SDL.EndGPURenderPass(renderPass.Handle);
                 RenderQueue.Clear();
             }
 
-            deviceContext.OMSetRenderTargets((ID3D11RenderTargetView)null!, null);
-            deviceContext.GenerateMips(CubeTexture.ShaderResourceView);
+            SDL.GenerateMipmapsForGPUTexture(cmd.Handle, CubeTexture.Texture.Handle);
+
+            SDL.GPUTextureSamplerBinding envSamplerBinding = new()
+            {
+                Texture = CubeTexture.Texture.Handle,
+                Sampler = BrdfSampler.Handle,
+            };
 
             // Diffuse Irradiance CubeMap
-            deviceContext.CSSetShader(IrradianceShader);
-            deviceContext.CSSetShaderResource(ShaderSlots.EnvironmentTexture, CubeTexture.ShaderResourceView);
-            deviceContext.CSSetSampler(ShaderSlots.Sampler, BrdfSamplerState);
-            deviceContext.CSSetUnorderedAccessView(ShaderSlots.Output, IrradianceUAV);
-            deviceContext.Dispatch(IrradianceResolution / 8, IrradianceResolution / 8, 6);
+            for (uint face = 0; face < 6; face++)
+            {
+                SDL.GPUStorageTextureReadWriteBinding outputBinding = new()
+                {
+                    Texture = IrradianceTexture.Handle,
+                    MipLevel = 0,
+                    Layer = face,
+                    Cycle = 0,
+                };
+                GPUComputePass computePass = new(SDL.BeginGPUComputePass(cmd.Handle, [outputBinding], 1, [], 0));
+                SDL.BindGPUComputePipeline(computePass.Handle, IrradiancePipeline.Handle);
+                SDL.BindGPUComputeSamplers(computePass.Handle, ShaderSlots.EnvironmentTexture, [envSamplerBinding], 1);
+
+                IrradianceConstants irradianceConstants = new()
+                {
+                    Face = face,
+                };
+                SDL.PushGPUComputeUniformData(cmd.Handle, ShaderSlots.Constants, (nint)(&irradianceConstants), (uint)sizeof(IrradianceConstants));
+
+                SDL.DispatchGPUCompute(computePass.Handle, IrradianceResolution / 8, IrradianceResolution / 8, 1);
+                SDL.EndGPUComputePass(computePass.Handle);
+            }
 
             // Specular Prefiltered CubeMap
-            deviceContext.CSSetShader(PrefilterEnvShader);
-            deviceContext.CSSetConstantBuffer(ShaderSlots.PrefilterConstants, PrefilterBuffer);
             for (int mip = 0; mip < PrefilterMipLevels; mip++)
             {
                 uint mipSize = (uint)(EnvironmentResolution >> mip);
-                PrefilterConstants prefilterConstants = new()
-                {
-                    Roughness = (float)mip / (PrefilterMipLevels - 1),
-                    SourceResolution = EnvironmentResolution,
-                };
-                deviceContext.UpdateSubresource(prefilterConstants, PrefilterBuffer);
-                deviceContext.CSSetUnorderedAccessView(ShaderSlots.Output, PrefilteredUAVs[mip]);
-
                 uint groups = (mipSize + 7) / 8;
-                deviceContext.Dispatch(groups, groups, 6);
+                float roughness = (float)mip / (PrefilterMipLevels - 1);
+
+                for (uint face = 0; face < 6; face++)
+                {
+                    SDL.GPUStorageTextureReadWriteBinding outputBinding = new()
+                    {
+                        Texture = PrefilteredTexture.Handle,
+                        MipLevel = (uint)mip,
+                        Layer = face,
+                        Cycle = 0,
+                    };
+                    GPUComputePass computePass = new(SDL.BeginGPUComputePass(cmd.Handle, [outputBinding], 1, [], 0));
+                    SDL.BindGPUComputePipeline(computePass.Handle, PrefilterEnvPipeline.Handle);
+                    SDL.BindGPUComputeSamplers(computePass.Handle, ShaderSlots.EnvironmentTexture, [envSamplerBinding], 1);
+
+                    PrefilterConstants prefilterConstants = new()
+                    {
+                        Roughness = roughness,
+                        SourceResolution = EnvironmentResolution,
+                        Face = face,
+                    };
+                    SDL.PushGPUComputeUniformData(cmd.Handle, ShaderSlots.Constants, (nint)(&prefilterConstants), (uint)sizeof(PrefilterConstants));
+
+                    SDL.DispatchGPUCompute(computePass.Handle, groups, groups, 1);
+                    SDL.EndGPUComputePass(computePass.Handle);
+                }
             }
 
-            deviceContext.CSSetUnorderedAccessView(ShaderSlots.Output, null!);
-            deviceContext.CSSetShaderResource(ShaderSlots.EnvironmentTexture, null!);
-            deviceContext.CSSetConstantBuffer(ShaderSlots.PrefilterConstants, null!);
-            deviceContext.CSSetShader(null!);
-
             IsGenerated = true;
-            deviceContext.RSSetViewport(originalViewport);
         }
 
         private void Bind()
         {
-            ID3D11DeviceContext deviceContext = Resources.Context.DeviceContext;
-
-            deviceContext.PSSetSampler(MainShaderSlots.PixelTextures.EnvironmentIBL, TextureSamplerState);
-            deviceContext.PSSetSampler(MainShaderSlots.PixelTextures.BrdfLut, BrdfSamplerState);
-            deviceContext.PSSetSampler(MainShaderSlots.PixelTextures.IrradianceIBL, TextureSamplerState);
-
-            deviceContext.PSSetShaderResource(MainShaderSlots.PixelTextures.EnvironmentIBL, PrefilteredSRV);
-            deviceContext.PSSetShaderResource(MainShaderSlots.PixelTextures.BrdfLut, BrdfLutTexture);
-            deviceContext.PSSetShaderResource(MainShaderSlots.PixelTextures.IrradianceIBL, IrradianceSRV);
+            Resources.Context.IBL = new RenderContext.IBLBindings()
+            {
+                EnvironmentTexture = PrefilteredTexture,
+                BrdfLutTexture = BrdfLutTexture,
+                IrradianceTexture = IrradianceTexture,
+                TextureSampler = TextureSampler,
+                BrdfSampler = BrdfSampler,
+            };
         }
 
 
         [StructLayout(LayoutKind.Sequential)]
+        private struct IrradianceConstants
+        {
+            public uint Face;
+            public uint Padding1;
+            public uint Padding2;
+            public uint Padding3;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
         private struct PrefilterConstants
         {
-            internal static readonly int Size = Marshal.SizeOf<PrefilterConstants>();
-
             public float Roughness;
             public float SourceResolution;
-            public Vector2 Padding;
+            public uint Face;
+            public uint Padding;
         }
 
         private static class ShaderSlots
@@ -432,7 +435,7 @@ namespace TransportX.Rendering.Pipelines
             public const uint EnvironmentTexture = 0;
             public const uint Sampler = 0;
             public const uint Output = 0;
-            public const uint PrefilterConstants = 0;
+            public const uint Constants = 0;
         }
     }
 }

@@ -19,9 +19,16 @@ namespace TransportX.Domains.Equipment.Cameras
 
         IWorldObject AttachedTo { get; }
 
-        RenderTexture RenderTarget { get; }
-        DepthTexture DepthTarget { get; }
-        RenderSurface Surface => new(RenderTarget.RenderTargetView, DepthTarget.DepthStencilView);
+        RenderTarget RenderTarget { get; }
+        RenderTarget DepthTarget { get; }
+        RenderSurface Surface => new()
+        {
+            ColorTexture = RenderTarget.Texture,
+            DepthTexture = DepthTarget.Texture,
+            Size = RenderTarget.Size,
+            ColorFormat = RenderTarget.Format,
+            DepthFormat = DepthTarget.Format,
+        };
 
         DrainableMax<float> MaxScreenRatio { get; }
         RenderPassFlags RenderFlags { get; }

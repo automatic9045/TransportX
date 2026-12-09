@@ -5,7 +5,7 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D11;
+using TransportX.Rendering.Backend.SDL;
 
 namespace TransportX.Rendering
 {
@@ -33,38 +33,7 @@ namespace TransportX.Rendering
         public TextureSlot ORMTexture { get; set; } = TextureSlot.Empty;
         public TextureSlot EmissiveTexture { get; set; } = TextureSlot.Empty;
 
-        public ID3D11ShaderResourceView?[] TextureViews
-        {
-            get
-            {
-                field[0] = BaseColorTexture.View;
-                field[1] = NormalTexture.View;
-                field[2] = ORMTexture.View;
-                field[3] = EmissiveTexture.View;
-                return field;
-            }
-        } = new ID3D11ShaderResourceView?[4];
-
-        public string? DebugName
-        {
-            get => field;
-            set
-            {
-                field = value;
-
-                if (value is null)
-                {
-                    BaseColorTexture.View?.DebugName = NormalTexture.View?.DebugName = ORMTexture.View?.DebugName = EmissiveTexture.View?.DebugName = null;
-                }
-                else
-                {
-                    BaseColorTexture.View?.DebugName = $"{value}_BaseColorTexture";
-                    NormalTexture.View?.DebugName = $"{value}_NormalTexture";
-                    ORMTexture.View?.DebugName = $"{value}_ORMTexture";
-                    EmissiveTexture.View?.DebugName = $"{value}_EmissiveTexture";
-                }
-            }
-        } = null;
+        public string? DebugName { get; set; } = null;
 
         public Material()
         {

@@ -5,13 +5,13 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D11;
+using TransportX.Rendering.Backend.SDL;
 
 namespace TransportX.Rendering
 {
     public static class ScreenMaterialFactory
     {
-        public static Material Create(Material target, ID3D11ShaderResourceView shaderResourceView)
+        public static Material Create(Material target, GPUTexture texture)
         {
             Material material = target.Clone();
 
@@ -21,7 +21,7 @@ namespace TransportX.Rendering
             material.BaseColorTexture = TextureSlot.Empty;
 
             material.Emissive = Vector3.One * 1000;
-            material.EmissiveTexture = new TextureSlot(shaderResourceView, TextureSampleMode.Texture);
+            material.EmissiveTexture = new TextureSlot(texture, TextureSampleMode.Texture);
 
             return material;
         }

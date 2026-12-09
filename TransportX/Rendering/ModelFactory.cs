@@ -10,18 +10,18 @@ using BepuPhysics;
 using BepuPhysics.Collidables;
 using CollisionMesh = BepuPhysics.Collidables.Mesh;
 using BepuUtilities.Memory;
-using Vortice.Direct3D11;
 using BoundingBox = Vortice.Mathematics.BoundingBox;
 
 using TransportX.Diagnostics;
 using TransportX.Physics;
+using TransportX.Rendering.Backend.SDL;
 using TransportX.Rendering.Importing;
 
 namespace TransportX.Rendering
 {
     public class ModelFactory : IDisposable
     {
-        private readonly ID3D11DeviceContext Context;
+        private readonly GPUDevice Device;
         private readonly Simulation? Simulation;
         private readonly IErrorCollector ErrorCollector;
 
@@ -31,18 +31,18 @@ namespace TransportX.Rendering
         private readonly ModelBuilder Builder;
 
         public bool IsCollisionSupported => Simulation is not null;
-        public IReadOnlyCollection<ID3D11ShaderResourceView> Textures => Builder.Textures;
+        public IReadOnlyCollection<GPUTexture> Textures => Builder.Textures;
 
-        public ModelFactory(ID3D11DeviceContext context, Simulation? simulation, IErrorCollector errorCollector)
+        public ModelFactory(GPUDevice device, Simulation? simulation, IErrorCollector errorCollector)
         {
-            Context = context;
+            Device = device;
             Simulation = simulation;
             ErrorCollector = errorCollector;
 
             AssimpImporter = new AssimpImporter(ErrorCollector);
             GltfImporter = new GltfImporter(ErrorCollector);
 
-            Builder = new(Context, ErrorCollector);
+            Builder = new(Device, ErrorCollector);
         }
 
         public void Dispose()

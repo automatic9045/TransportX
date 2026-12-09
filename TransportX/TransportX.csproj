@@ -43,8 +43,7 @@
     <PackageReference Include="Silk.NET.OpenAL.Extensions.Creative" Version="2.23.0" />
     <PackageReference Include="Silk.NET.OpenAL.Soft.Native" Version="1.23.1" />
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
-    <PackageReference Include="Vortice.D3DCompiler" Version="3.8.3" />
-    <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
+    <PackageReference Include="Vortice.Mathematics" Version="1.9.3" />
   </ItemGroup>
 
 </Project>

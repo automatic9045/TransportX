@@ -1,14 +1,15 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D11;
+using SDL3;
 using Vortice.Mathematics;
 
 using TransportX.Cameras;
 using TransportX.Rendering.Backend;
+using TransportX.Rendering.Backend.SDL;
 using TransportX.Spatial;
 using TransportX.Worlds;
 
@@ -16,16 +17,23 @@ namespace TransportX.Rendering.Pipelines
 {
     public class Renderer : IRenderer
     {
+        private const int MaxInstanceCount = 65536;
+
+
         protected readonly Platform Platform;
         protected readonly IGraphicsHost GraphicsHost;
         protected readonly IGraphicsClient GraphicsClient;
         protected readonly RendererOptions Options;
 
         protected readonly RenderResourceSet Resources;
-        protected readonly IReadOnlyList<IRenderPass> Passes;
+        protected readonly IReadOnlyList<IRenderPass> OffscreenPasses;
+        protected readonly IReadOnlyList<IRenderPass> PresentPasses;
 
         protected readonly SceneCapturePass SceneCapturePass;
         protected readonly PostProcessPass PostProcessPass;
+
+        private RenderTarget? DepthTarget;
+        private PostProcessingBuffer? PostProcessingBuffer;
 
         public float? CenterDepth => PostProcessPass.CenterDepth;
 
@@ -36,54 +44,31 @@ namespace TransportX.Rendering.Pipelines
             GraphicsClient = graphicsClient;
             Options = options;
 
-            RenderContext renderContext = new(GraphicsHost.Context);
+            GPUDevice device = GraphicsHost.Device;
+            RenderContext renderContext = new(device, GraphicsClient.SwapchainFormat, GraphicsClient.DepthFormat);
 
-            BufferDescription instanceBufferDesc = new()
+            InstanceBuffer instanceBuffer = new(device, MaxInstanceCount);
+
+            GPUTexture dummyTexture = CreateDummyTexture(device, SDL.GPUTextureType.TextureType2D, 1);
+            GPUTexture dummyCubeTexture = CreateDummyTexture(device, SDL.GPUTextureType.TextureTypeCube, 6);
+
+            GPUSampler linearClampSampler = new(device, new SDL.GPUSamplerCreateInfo()
             {
-                Usage = ResourceUsage.Dynamic,
-                ByteWidth = (uint)InstanceData.Size * 65536,
-                BindFlags = BindFlags.VertexBuffer,
-                CPUAccessFlags = CpuAccessFlags.Write,
-                MiscFlags = 0,
-            };
-            ID3D11Buffer instanceBuffer = renderContext.DeviceContext.Device.CreateBuffer(instanceBufferDesc);
-
-            BufferDescription materialBufferDesc = new()
-            {
-                Usage = ResourceUsage.Default,
-                ByteWidth = (uint)MaterialConstants.Size,
-                BindFlags = BindFlags.ConstantBuffer,
-                CPUAccessFlags = 0,
-            };
-            ID3D11Buffer materialBuffer = renderContext.DeviceContext.Device.CreateBuffer(materialBufferDesc);
-
-            BufferDescription environmentBufferDesc = new()
-            {
-                Usage = ResourceUsage.Default,
-                ByteWidth = (uint)EnvironmentConstants.Size,
-                BindFlags = BindFlags.ConstantBuffer,
-                CPUAccessFlags = 0,
-            };
-            ID3D11Buffer environmentBuffer = renderContext.DeviceContext.Device.CreateBuffer(environmentBufferDesc);
-
-            BufferDescription sceneBufferDesc = new()
-            {
-                Usage = ResourceUsage.Default,
-                ByteWidth = (uint)SceneConstants.Size,
-                BindFlags = BindFlags.ConstantBuffer,
-                CPUAccessFlags = 0,
-            };
-            ID3D11Buffer sceneBuffer = renderContext.DeviceContext.Device.CreateBuffer(sceneBufferDesc);
-
+                MinFilter = SDL.GPUFilter.Linear,
+                MagFilter = SDL.GPUFilter.Linear,
+                MipmapMode = SDL.GPUSamplerMipmapMode.Linear,
+                AddressModeU = SDL.GPUSamplerAddressMode.ClampToEdge,
+                AddressModeV = SDL.GPUSamplerAddressMode.ClampToEdge,
+                AddressModeW = SDL.GPUSamplerAddressMode.ClampToEdge,
+            });
 
             Resources = new RenderResourceSet()
             {
                 Context = renderContext,
-
                 InstanceBuffer = instanceBuffer,
-                MaterialBuffer = materialBuffer,
-                EnvironmentBuffer = environmentBuffer,
-                SceneBuffer = sceneBuffer,
+                DummyTexture = dummyTexture,
+                DummyCubeTexture = dummyCubeTexture,
+                LinearClampSampler = linearClampSampler,
             };
 
             OpaquePass opaquePass = new(Resources);
@@ -91,16 +76,98 @@ namespace TransportX.Rendering.Pipelines
             IBLPass iblPass = new(Resources);
             PostProcessPass = new PostProcessPass(Resources);
             DebugPass debugPass = new(Resources);
-            PostProcessSetupPass postProessSetupPass = new(Resources, PostProcessPass);
 
             SceneCapturePass = new SceneCapturePass(Resources);
 
-            Passes = [shadowPass, SceneCapturePass, postProessSetupPass, iblPass, opaquePass, PostProcessPass, debugPass];
+            OffscreenPasses = [shadowPass, SceneCapturePass, iblPass, opaquePass];
+            PresentPasses = [PostProcessPass, debugPass];
+        }
+
+        private static unsafe GPUTexture CreateDummyTexture(GPUDevice device, SDL.GPUTextureType type, uint layers)
+        {
+            GPUTexture texture = new(device, new SDL.GPUTextureCreateInfo()
+            {
+                Type = type,
+                Format = SDL.GPUTextureFormat.R8G8B8A8Unorm,
+                Usage = SDL.GPUTextureUsageFlags.Sampler,
+                Width = 1,
+                Height = 1,
+                LayerCountOrDepth = layers,
+                NumLevels = 1,
+                SampleCount = SDL.GPUSampleCount.SampleCount1,
+            });
+
+            try
+            {
+                uint byteSize = layers * 4;
+                using GPUTransferBuffer transferBuffer = new(device, new SDL.GPUTransferBufferCreateInfo()
+                {
+                    Usage = SDL.GPUTransferBufferUsage.Upload,
+                    Size = byteSize,
+                });
+
+                nint mapped = SDL.MapGPUTransferBuffer(device.Handle, transferBuffer.Handle, false);
+                try
+                {
+                    new Span<byte>(mapped.ToPointer(), (int)byteSize).Fill(255);
+                }
+                finally
+                {
+                    SDL.UnmapGPUTransferBuffer(device.Handle, transferBuffer.Handle);
+                }
+
+                GPUCommandBuffer cmd = new(SDL.AcquireGPUCommandBuffer(device.Handle));
+                GPUCopyPass copyPass = new(SDL.BeginGPUCopyPass(cmd.Handle));
+                for (uint layer = 0; layer < layers; layer++)
+                {
+                    SDL.UploadToGPUTexture(
+                        copyPass.Handle,
+                        new SDL.GPUTextureTransferInfo()
+                        {
+                            TransferBuffer = transferBuffer.Handle,
+                            Offset = layer * 4,
+                            PixelsPerRow = 1,
+                            RowsPerLayer = 1,
+                        },
+                        new SDL.GPUTextureRegion()
+                        {
+                            Texture = texture.Handle,
+                            MipLevel = 0,
+                            Layer = layer,
+                            X = 0,
+                            Y = 0,
+                            Z = 0,
+                            W = 1,
+                            H = 1,
+                            D = 1,
+                        },
+                        false);
+                }
+                SDL.EndGPUCopyPass(copyPass.Handle);
+                SDL.SubmitGPUCommandBuffer(cmd.Handle);
+
+                return texture;
+            }
+            catch
+            {
+                texture.Dispose();
+                throw;
+            }
         }
 
         public void Dispose()
         {
-            foreach (IRenderPass pass in Passes)
+            PostProcessingBuffer?.Dispose();
+            PostProcessingBuffer = null;
+
+            DepthTarget?.Dispose();
+            DepthTarget = null;
+
+            foreach (IRenderPass pass in OffscreenPasses)
+            {
+                pass.Dispose();
+            }
+            foreach (IRenderPass pass in PresentPasses)
             {
                 pass.Dispose();
             }
@@ -115,14 +182,61 @@ namespace TransportX.Rendering.Pipelines
 
         public void Render(ICamera camera, WorldBase world, TimeSpan elapsed)
         {
-            if (GraphicsClient.Surface is null) throw new InvalidOperationException();
-
             SizeI size = Platform.Window.Size;
+            if (size.Width <= 0 || size.Height <= 0)
+            {
+                PostProcessingBuffer?.Dispose();
+                PostProcessingBuffer = null;
+                Resources.Context.PostProcessingBuffer = null;
+                return;
+            }
+
+            nint cmdHandle = SDL.AcquireGPUCommandBuffer(GraphicsHost.Device.Handle);
+            if (cmdHandle == nint.Zero) return;
+
+            GPUCommandBuffer commandBuffer = new(cmdHandle);
+            Resources.Context.CommandBuffer = commandBuffer;
+            Resources.Context.SwapchainTexture = nint.Zero;
+            Resources.Context.SwapchainSize = SizeI.Empty;
+            Resources.InstanceBuffer.Reset();
+
+            if (DepthTarget is null || DepthTarget.Size != size)
+            {
+                DepthTarget?.Dispose();
+                DepthTarget = new RenderTarget(GraphicsHost.Device, new SDL.GPUTextureCreateInfo()
+                {
+                    Type = SDL.GPUTextureType.TextureType2D,
+                    Format = GraphicsClient.DepthFormat,
+                    Usage = SDL.GPUTextureUsageFlags.DepthStencilTarget,
+                    Width = (uint)size.Width,
+                    Height = (uint)size.Height,
+                    LayerCountOrDepth = 1,
+                    NumLevels = 1,
+                    SampleCount = SDL.GPUSampleCount.SampleCount1,
+                });
+            }
+
+            if (PostProcessingBuffer is null || PostProcessingBuffer.Size != size)
+            {
+                PostProcessingBuffer?.Dispose();
+                PostProcessingBuffer = new PostProcessingBuffer(GraphicsHost.Device, size);
+            }
+            Resources.Context.PostProcessingBuffer = PostProcessingBuffer;
+
+            RenderSurface surface = new()
+            {
+                ColorTexture = null,
+                DepthTexture = DepthTarget.Texture,
+                Size = size,
+                ColorFormat = GraphicsClient.SwapchainFormat,
+                DepthFormat = GraphicsClient.DepthFormat,
+            };
+
             ViewContext viewContext = camera.CreateViewContext(size);
 
             RenderPassContext context = new()
             {
-                Surface = GraphicsClient.Surface.Value,
+                Surface = surface,
                 Options = Options,
                 Camera = camera,
                 ViewContext = viewContext,
@@ -133,12 +247,35 @@ namespace TransportX.Rendering.Pipelines
                 Elapsed = elapsed,
             };
 
-            for (int i = 0; i < Passes.Count; i++)
+            for (int i = 0; i < OffscreenPasses.Count; i++)
             {
-                Passes[i].Execute(context, world);
+                OffscreenPasses[i].Execute(context, world);
             }
 
-            GraphicsHost.Context.PSSetShaderResource(MainShaderSlots.PixelTextures.ShadowMap, null!);
+            if (SDL.WaitAndAcquireGPUSwapchainTexture(commandBuffer.Handle, GraphicsClient.Window.Handle, out nint swapchainTexture, out uint width, out uint height)
+                && swapchainTexture != nint.Zero && 0 < width && 0 < height)
+            {
+                Resources.Context.SwapchainTexture = swapchainTexture;
+                Resources.Context.SwapchainSize = new SizeI((int)width, (int)height);
+
+                for (int i = 0; i < PresentPasses.Count; i++)
+                {
+                    PresentPasses[i].Execute(context, world);
+                }
+            }
+
+            if (PostProcessPass.HasPendingReadback)
+            {
+                nint fenceHandle = SDL.SubmitGPUCommandBufferAndAcquireFence(commandBuffer.Handle);
+                if (fenceHandle != nint.Zero)
+                {
+                    PostProcessPass.SetReadbackFence(new GPUFence(GraphicsHost.Device, fenceHandle));
+                }
+            }
+            else
+            {
+                SDL.SubmitGPUCommandBuffer(commandBuffer.Handle);
+            }
         }
     }
 }

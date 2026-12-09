@@ -1,71 +1,45 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Direct3D;
-using Vortice.Direct3D11;
-using Vortice.DXGI;
+using SDL3;
 using Vortice.Mathematics;
 
 using TransportX.Rendering.Backend;
+using TransportX.Rendering.Backend.SDL;
+using TransportX.Rendering.Pipelines;
 
 namespace TransportX.Rendering
 {
     public class Mesh : IMesh
     {
-        private static readonly uint[] VertexStrides = [(uint)Vertex.Size, (uint)InstanceData.Size];
-        private static readonly uint[] VertexOffsets = [0, 0];
-
-
-        private readonly ID3D11Buffer[] SetVertexBuffersArray;
         private readonly uint IndexCount;
 
         public string Name { get; }
-        public ID3D11Buffer VertexBuffer { get; }
-        public ID3D11Buffer IndexBuffer { get; }
-        public PrimitiveTopology Topology { get; }
+        public GPUBuffer VertexBuffer { get; }
+        public GPUBuffer IndexBuffer { get; }
+        public SDL.GPUPrimitiveType PrimitiveType { get; }
         public BoundingBox BoundingBox { get; }
         public Material Material { get; }
+        public string? DebugName { get; set; }
 
-        private string? DebugNameKey;
-        public string? DebugName
+        public Mesh(string name, GPUBuffer vertexBuffer, GPUBuffer indexBuffer, uint indexCount, BoundingBox boundingBox, Material material,
+            SDL.GPUPrimitiveType primitiveType = SDL.GPUPrimitiveType.TriangleList)
         {
-            get => DebugNameKey;
-            set
-            {
-                DebugNameKey = value;
-                if (value is null)
-                {
-                    VertexBuffer.DebugName = IndexBuffer.DebugName = null;
-                }
-                else
-                {
-                    VertexBuffer.DebugName = $"{value}_VertexBuffer";
-                    IndexBuffer.DebugName = $"{value}_IndexBuffer";
-                }
-            }
-        }
-
-        public Mesh(string name, ID3D11Buffer vertexBuffer, ID3D11Buffer indexBuffer, BoundingBox boundingBox, Material material,
-            PrimitiveTopology topology = PrimitiveTopology.TriangleList)
-        {
-            Name = DebugNameKey = name;
+            Name = DebugName = name;
             VertexBuffer = vertexBuffer;
             IndexBuffer = indexBuffer;
-            Topology = topology;
+            IndexCount = indexCount;
+            PrimitiveType = primitiveType;
             BoundingBox = boundingBox;
             Material = material;
-
-            SetVertexBuffersArray = new ID3D11Buffer[2];
-            SetVertexBuffersArray[0] = VertexBuffer;
-            IndexCount = IndexBuffer.Description.ByteWidth / sizeof(uint);
         }
 
-        public static unsafe Mesh Create(ID3D11Device device, string name, Vertex[] vertices, int[] indices, Material material,
-            PrimitiveTopology topology = PrimitiveTopology.TriangleList)
+        public static Mesh Create(GPUDevice device, string name, Vertex[] vertices, int[] indices, Material material,
+            SDL.GPUPrimitiveType primitiveType = SDL.GPUPrimitiveType.TriangleList)
         {
             Vector3 min = new(float.MaxValue);
             Vector3 max = new(float.MinValue);
@@ -75,38 +49,12 @@ namespace TransportX.Rendering
                 max = Vector3.Max(max, vertex.Position);
             }
 
-            BoundingBox boundingBox = new BoundingBox(min, max);
+            BoundingBox boundingBox = new(min, max);
 
-            BufferDescription vertexBufferDesc = new()
-            {
-                Usage = ResourceUsage.Immutable,
-                ByteWidth = (uint)(Vertex.Size * vertices.Length),
-                BindFlags = BindFlags.VertexBuffer,
-                CPUAccessFlags = 0,
-                MiscFlags = 0,
-            };
+            GPUBuffer vertexBuffer = GPUTransfer.CreateAndUploadBuffer<Vertex>(device, SDL.GPUBufferUsageFlags.Vertex, vertices);
+            GPUBuffer indexBuffer = GPUTransfer.CreateAndUploadBuffer<int>(device, SDL.GPUBufferUsageFlags.Index, indices);
 
-            BufferDescription indexBufferDesc = new()
-            {
-                Usage = ResourceUsage.Immutable,
-                ByteWidth = (uint)(sizeof(uint) * indices.Length),
-                BindFlags = BindFlags.IndexBuffer,
-                CPUAccessFlags = 0,
-                MiscFlags = 0,
-            };
-
-            fixed (void* pVertices = vertices)
-            fixed (void* pIndices = indices)
-            {
-                SubresourceData vertexBufferData = new(pVertices);
-                ID3D11Buffer vertexBuffer = device.CreateBuffer(vertexBufferDesc, vertexBufferData);
-
-                SubresourceData indexBufferData = new SubresourceData(pIndices);
-                ID3D11Buffer indexBuffer = device.CreateBuffer(indexBufferDesc, indexBufferData);
-
-                Mesh mesh = new(name, vertexBuffer, indexBuffer, boundingBox, material, topology);
-                return mesh;
-            }
+            return new Mesh(name, vertexBuffer, indexBuffer, (uint)indices.Length, boundingBox, material, primitiveType);
         }
 
         public void Dispose()
@@ -115,12 +63,15 @@ namespace TransportX.Rendering
             IndexBuffer.Dispose();
         }
 
-        public void Draw(in InstancedDrawContext context, Material renderMaterial)
+        public unsafe void Draw(in InstancedDrawContext context, Material renderMaterial)
         {
-            SetVertexBuffersArray[1] = context.DrawContext.InstanceBuffer;
-            context.DrawContext.DeviceContext.IASetVertexBuffers(0, 2, SetVertexBuffersArray, VertexStrides, VertexOffsets);
-            context.DrawContext.DeviceContext.IASetIndexBuffer(IndexBuffer, Format.R32_UInt, 0);
-            context.DrawContext.DeviceContext.IASetPrimitiveTopology(Topology);
+            Span<SDL.GPUBufferBinding> vertexBindings = stackalloc SDL.GPUBufferBinding[2];
+            vertexBindings[0] = new SDL.GPUBufferBinding { Buffer = VertexBuffer.Handle, Offset = 0 };
+            vertexBindings[1] = new SDL.GPUBufferBinding { Buffer = context.DrawContext.InstanceBuffer.Handle, Offset = 0 };
+            SDL.BindGPUVertexBuffers(context.DrawContext.RenderPass.Handle, 0, vertexBindings, 2);
+
+            SDL.GPUBufferBinding indexBinding = new() { Buffer = IndexBuffer.Handle, Offset = 0 };
+            SDL.BindGPUIndexBuffer(context.DrawContext.RenderPass.Handle, indexBinding, SDL.GPUIndexElementSize.IndexElementSize32Bit);
 
             if (context.DrawContext.BindMaterial)
             {
@@ -135,12 +86,27 @@ namespace TransportX.Rendering
                     ORMTextureMode = (uint)renderMaterial.ORMTexture.Mode,
                     EmissiveTextureMode = (uint)renderMaterial.EmissiveTexture.Mode,
                 };
-                context.DrawContext.DeviceContext.UpdateSubresource(materialConstants, context.DrawContext.MaterialBuffer);
+                SDL.PushGPUFragmentUniformData(
+                    context.DrawContext.CommandBuffer.Handle,
+                    MainShaderSlots.PixelConstants.Material,
+                    (nint)(&materialConstants),
+                    (uint)sizeof(MaterialConstants));
 
-                context.DrawContext.DeviceContext.PSSetShaderResources(0, renderMaterial.TextureViews!);
+                if (context.DrawContext.MaterialSampler is not null && context.DrawContext.DummyTexture is not null)
+                {
+                    nint samplerHandle = context.DrawContext.MaterialSampler.Handle;
+                    nint dummyHandle = context.DrawContext.DummyTexture.Handle;
+
+                    Span<SDL.GPUTextureSamplerBinding> bindings = stackalloc SDL.GPUTextureSamplerBinding[4];
+                    bindings[0] = new SDL.GPUTextureSamplerBinding { Texture = renderMaterial.BaseColorTexture.Texture?.Handle ?? dummyHandle, Sampler = samplerHandle };
+                    bindings[1] = new SDL.GPUTextureSamplerBinding { Texture = renderMaterial.NormalTexture.Texture?.Handle ?? dummyHandle, Sampler = samplerHandle };
+                    bindings[2] = new SDL.GPUTextureSamplerBinding { Texture = renderMaterial.ORMTexture.Texture?.Handle ?? dummyHandle, Sampler = samplerHandle };
+                    bindings[3] = new SDL.GPUTextureSamplerBinding { Texture = renderMaterial.EmissiveTexture.Texture?.Handle ?? dummyHandle, Sampler = samplerHandle };
+                    SDL.BindGPUFragmentSamplers(context.DrawContext.RenderPass.Handle, MainShaderSlots.PixelTextures.BaseColor, bindings, 4);
+                }
             }
 
-            context.DrawContext.DeviceContext.DrawIndexedInstanced(IndexCount, (uint)context.InstanceCount, 0, 0, (uint)context.InstanceOffset);
+            SDL.DrawGPUIndexedPrimitives(context.DrawContext.RenderPass.Handle, IndexCount, (uint)context.InstanceCount, 0, 0, (uint)context.InstanceOffset);
         }
 
         public void Draw(in InstancedDrawContext context)
