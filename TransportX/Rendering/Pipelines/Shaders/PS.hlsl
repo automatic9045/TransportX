@@ -1,17 +1,21 @@
 ﻿Texture2D BaseColorTexture : register(t0);
+SamplerState BaseColorSampler : register(s0);
 Texture2D NormalTexture : register(t1);
+SamplerState NormalSampler : register(s1);
 Texture2D ORMTexture : register(t2);
+SamplerState ORMSampler : register(s2);
 Texture2D EmissiveTexture : register(t3);
+SamplerState EmissiveSampler : register(s3);
 
-TextureCube EnvironmentIBLTexture : register(t10);
-Texture2D BrdfLutTexture : register(t11);
+TextureCube EnvironmentIBLTexture : register(t4);
+SamplerState EnvironmentIBLSampler : register(s4);
+Texture2D BrdfLutTexture : register(t5);
+SamplerState BrdfLutSampler : register(s5);
 
-Texture2DArray ShadowMapTexture : register(t12);
-TextureCube IrradianceIBLTexture : register(t13);
-
-SamplerState TextureSampler : register(s0);
-SamplerState BrdfSampler : register(s1);
-SamplerComparisonState ShadowSampler : register(s2);
+Texture2DArray ShadowMapTexture : register(t6);
+SamplerComparisonState ShadowSampler : register(s6);
+TextureCube IrradianceIBLTexture : register(t7);
+SamplerState IrradianceIBLSampler : register(s7);
 
 cbuffer MaterialBuffer : register(b0)
 {
@@ -282,7 +286,7 @@ PS_OUT main(PS_IN input)
     if (BaseTextureMode != TEXSAMPLEMODE_NONE)
     {
         float2 uv = GetTextureUV(input, BaseTextureMode);
-        baseColor *= BaseColorTexture.Sample(TextureSampler, uv);
+        baseColor *= BaseColorTexture.Sample(BaseColorSampler, uv);
     }
 
     float3 geometricNormal = normalize(input.Normal);
@@ -290,7 +294,7 @@ PS_OUT main(PS_IN input)
     if (NormalTextureMode != TEXSAMPLEMODE_NONE)
     {
         float2 uv = GetTextureUV(input, NormalTextureMode);
-        float3 tangentNormal = NormalTexture.Sample(TextureSampler, uv).xyz * 2.0 - 1.0;
+        float3 tangentNormal = NormalTexture.Sample(NormalSampler, uv).xyz * 2.0 - 1.0;
 
         float3 tangent = normalize(input.Tangent.xyz);
         tangent = normalize(tangent - dot(tangent, normal) * normal);
@@ -308,7 +312,7 @@ PS_OUT main(PS_IN input)
     if (ORMTextureMode != TEXSAMPLEMODE_NONE)
     {
         float2 uv = GetTextureUV(input, ORMTextureMode);
-        float4 orm = ORMTexture.Sample(TextureSampler, uv);
+        float4 orm = ORMTexture.Sample(ORMSampler, uv);
         occlusion = orm.r;
         roughness *= orm.g;
         metallic *= orm.b;
@@ -318,7 +322,7 @@ PS_OUT main(PS_IN input)
     if (EmissiveTextureMode != TEXSAMPLEMODE_NONE)
     {
         float2 uv = GetTextureUV(input, EmissiveTextureMode);
-        emissive *= EmissiveTexture.Sample(TextureSampler, uv).rgb;
+        emissive *= EmissiveTexture.Sample(EmissiveSampler, uv).rgb;
     }
 
     float3 v = normalize(CameraPosition - input.WorldPosition); // View
@@ -355,22 +359,22 @@ PS_OUT main(PS_IN input)
     static const float MAX_PREFILTER_MIP_LEVEL = 4.0;
     static const float3 LUMINANCE_COEFFICIENTS = float3(0.2126, 0.7152, 0.0722);
 
-    float3 irradiance = IrradianceIBLTexture.SampleLevel(TextureSampler, normal, 0.0).rgb;
+    float3 irradiance = IrradianceIBLTexture.SampleLevel(IrradianceIBLSampler, normal, 0.0).rgb;
     float3 grayIrradiance = dot(irradiance, LUMINANCE_COEFFICIENTS);
     irradiance = lerp(grayIrradiance, irradiance, IBLSaturation);
     float3 diffuseIBL = irradiance * baseColor.rgb;
 
-    float3 prefilteredColor = EnvironmentIBLTexture.SampleLevel(TextureSampler, r, roughness * MAX_PREFILTER_MIP_LEVEL).rgb;
+    float3 prefilteredColor = EnvironmentIBLTexture.SampleLevel(EnvironmentIBLSampler, r, roughness * MAX_PREFILTER_MIP_LEVEL).rgb;
     float3 grayPrefiltered = dot(prefilteredColor, LUMINANCE_COEFFICIENTS);
     prefilteredColor = lerp(grayPrefiltered, prefilteredColor, IBLSaturation);
 
-    float2 envBRDF = BrdfLutTexture.Sample(BrdfSampler, float2(nDotV, saturate(1.0 - roughness))).rg;
+    float2 envBRDF = BrdfLutTexture.Sample(BrdfLutSampler, float2(nDotV, saturate(1.0 - roughness))).rg;
     float3 specularIBL = prefilteredColor * (baseReflectivity * envBRDF.x + envBRDF.y);
 
     float3 ambient = (diffuseIBLRatio * diffuseIBL + specularIBL) * occlusion * IBLIntensity;
     float3 ambientPlusEmissive = ambient + emissive;
 
-    PS_OUT output;
+    PS_OUT output = (PS_OUT)0;
     switch (OutputMode)
     {
         case OUTPUTMODE_DEFERRED:

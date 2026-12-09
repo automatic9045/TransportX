@@ -138,7 +138,7 @@ namespace TransportX.Rendering.Pipelines
                 Passes[i].Execute(context, world);
             }
 
-            GraphicsHost.Context.PSSetShaderResource(12, null!);
+            GraphicsHost.Context.PSSetShaderResource(MainShaderSlots.PixelTextures.ShadowMap, null!);
         }
     }
 }

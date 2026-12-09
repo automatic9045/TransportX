@@ -1,4 +1,4 @@
-﻿cbuffer ShadowConstantBuffer : register(b1)
+﻿cbuffer ShadowConstantBuffer : register(b0)
 {
     float4x4 LightViewProjection;
 };

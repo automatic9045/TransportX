@@ -108,8 +108,8 @@ namespace TransportX.Rendering.Pipelines
             deviceContext.OMSetRenderTargets(context.Surface.RenderTarget!, null);
             deviceContext.RSSetViewport(0, 0, context.ViewportSize.Width, context.ViewportSize.Height);
 
-            deviceContext.VSSetConstantBuffer(0, Resources.SceneBuffer);
-            deviceContext.PSSetConstantBuffer(0, Resources.MaterialBuffer);
+            deviceContext.VSSetConstantBuffer(MainShaderSlots.VertexConstants.Scene, Resources.SceneBuffer);
+            deviceContext.PSSetConstantBuffer(MainShaderSlots.PixelConstants.Material, Resources.MaterialBuffer);
 
             Resources.Context.ApplyState(PipelineState);
 

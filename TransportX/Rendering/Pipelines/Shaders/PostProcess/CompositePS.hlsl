@@ -1,7 +1,7 @@
 ﻿Texture2D HDRTexture : register(t0);
+SamplerState HDRSampler : register(s0);
 Texture2D BloomTexture : register(t1);
-
-SamplerState LinearSampler : register(s0);
+SamplerState BloomSampler : register(s1);
 
 cbuffer PostProcessBuffer : register(b0)
 {
@@ -31,8 +31,8 @@ float3 LottesToneMapper(float3 x)
 
 float4 main(PS_IN input) : SV_TARGET
 {
-    float3 hdrColor = HDRTexture.Sample(LinearSampler, input.UV).rgb;
-    float3 bloomColor = BloomTexture.Sample(LinearSampler, input.UV).rgb;
+    float3 hdrColor = HDRTexture.Sample(HDRSampler, input.UV).rgb;
+    float3 bloomColor = BloomTexture.Sample(BloomSampler, input.UV).rgb;
 
     hdrColor *= Exposure;
     hdrColor += bloomColor * BloomTint * BloomIntensity;

@@ -1,5 +1,5 @@
-RWByteAddressBuffer HistogramBuffer : register(u0);
-RWTexture2D<float> LuminanceOutput : register(u1);
+RWTexture2D<float> LuminanceOutput : register(u0);
+RWByteAddressBuffer HistogramBuffer : register(u1);
 
 static const uint BIN_COUNT = 64;
 static const float MIN_LOG_LUM = -8.0;

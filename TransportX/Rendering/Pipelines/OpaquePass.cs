@@ -127,13 +127,14 @@ namespace TransportX.Rendering.Pipelines
             }
 
             Resources.Context.DeviceContext.RSSetViewport(0, 0, context.ViewportSize.Width, context.ViewportSize.Height);
-            Resources.Context.DeviceContext.PSSetSampler(0, SamplerState);
+            Resources.Context.DeviceContext.PSSetSamplers(MainShaderSlots.PixelTextures.BaseColor, MainShaderSlots.PixelTextures.MaterialCount,
+                [SamplerState, SamplerState, SamplerState, SamplerState]);
 
-            Resources.Context.DeviceContext.VSSetConstantBuffer(0, Resources.SceneBuffer);
+            Resources.Context.DeviceContext.VSSetConstantBuffer(MainShaderSlots.VertexConstants.Scene, Resources.SceneBuffer);
 
-            Resources.Context.DeviceContext.PSSetConstantBuffer(0, Resources.MaterialBuffer);
-            Resources.Context.DeviceContext.PSSetConstantBuffer(1, Resources.EnvironmentBuffer);
-            Resources.Context.DeviceContext.PSSetConstantBuffer(2, Resources.SceneBuffer);
+            Resources.Context.DeviceContext.PSSetConstantBuffer(MainShaderSlots.PixelConstants.Material, Resources.MaterialBuffer);
+            Resources.Context.DeviceContext.PSSetConstantBuffer(MainShaderSlots.PixelConstants.Environment, Resources.EnvironmentBuffer);
+            Resources.Context.DeviceContext.PSSetConstantBuffer(MainShaderSlots.PixelConstants.Scene, Resources.SceneBuffer);
 
             Matrix4x4 viewProjection = context.ViewContext.View * context.ViewContext.Projection;
 

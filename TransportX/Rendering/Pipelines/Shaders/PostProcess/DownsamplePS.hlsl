@@ -2,7 +2,7 @@
 
 SamplerState LinearSampler : register(s0);
 
-cbuffer BlurBuffer : register(b1)
+cbuffer BlurBuffer : register(b0)
 {
     float2 TexelSize;
     float BloomScatter;

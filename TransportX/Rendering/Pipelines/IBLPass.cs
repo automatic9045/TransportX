@@ -25,6 +25,7 @@ namespace TransportX.Rendering.Pipelines
         private const int IrradianceResolution = 32;
         private const int PrefilterMipLevels = 5;
 
+
         protected readonly RenderResourceSet Resources;
 
         protected readonly GraphicsPipelineState PipelineState;
@@ -269,9 +270,11 @@ namespace TransportX.Rendering.Pipelines
 
             Viewport originalViewport = deviceContext.RSGetViewport();
             deviceContext.RSSetViewport(0, 0, EnvironmentResolution, EnvironmentResolution);
-            deviceContext.PSSetSampler(1, BrdfSamplerState);
-            deviceContext.PSSetShaderResource(10, null!);
-            deviceContext.PSSetShaderResource(13, null!);
+            deviceContext.PSSetSampler(MainShaderSlots.PixelTextures.EnvironmentIBL, TextureSamplerState);
+            deviceContext.PSSetSampler(MainShaderSlots.PixelTextures.BrdfLut, BrdfSamplerState);
+            deviceContext.PSSetSampler(MainShaderSlots.PixelTextures.IrradianceIBL, TextureSamplerState);
+            deviceContext.PSSetShaderResource(MainShaderSlots.PixelTextures.EnvironmentIBL, null!);
+            deviceContext.PSSetShaderResource(MainShaderSlots.PixelTextures.IrradianceIBL, null!);
 
             Resources.Context.ApplyState(PipelineState);
 
@@ -282,11 +285,12 @@ namespace TransportX.Rendering.Pipelines
             };
             deviceContext.UpdateSubresource(envConstants, Resources.EnvironmentBuffer);
 
-            deviceContext.VSSetConstantBuffer(0, Resources.SceneBuffer);
-            deviceContext.PSSetConstantBuffer(0, Resources.MaterialBuffer);
-            deviceContext.PSSetConstantBuffer(1, Resources.EnvironmentBuffer);
-            deviceContext.PSSetConstantBuffer(2, Resources.SceneBuffer);
-            deviceContext.PSSetSampler(0, TextureSamplerState);
+            deviceContext.VSSetConstantBuffer(MainShaderSlots.VertexConstants.Scene, Resources.SceneBuffer);
+            deviceContext.PSSetConstantBuffer(MainShaderSlots.PixelConstants.Material, Resources.MaterialBuffer);
+            deviceContext.PSSetConstantBuffer(MainShaderSlots.PixelConstants.Environment, Resources.EnvironmentBuffer);
+            deviceContext.PSSetConstantBuffer(MainShaderSlots.PixelConstants.Scene, Resources.SceneBuffer);
+            deviceContext.PSSetSamplers(MainShaderSlots.PixelTextures.BaseColor, MainShaderSlots.PixelTextures.MaterialCount,
+                [TextureSamplerState, TextureSamplerState, TextureSamplerState, TextureSamplerState]);
 
             Vector3 cameraPosition = cameraWorldPose.Pose.Position;
             Matrix4x4 projection = Matrix4x4.CreatePerspectiveFieldOfViewLeftHanded(float.Pi / 2, 1, 0.1f, 1000);
@@ -367,14 +371,14 @@ namespace TransportX.Rendering.Pipelines
 
             // Diffuse Irradiance CubeMap
             deviceContext.CSSetShader(IrradianceShader);
-            deviceContext.CSSetShaderResource(0, CubeTexture.ShaderResourceView);
-            deviceContext.CSSetSampler(0, BrdfSamplerState);
-            deviceContext.CSSetUnorderedAccessView(0, IrradianceUAV);
+            deviceContext.CSSetShaderResource(ShaderSlots.EnvironmentTexture, CubeTexture.ShaderResourceView);
+            deviceContext.CSSetSampler(ShaderSlots.Sampler, BrdfSamplerState);
+            deviceContext.CSSetUnorderedAccessView(ShaderSlots.Output, IrradianceUAV);
             deviceContext.Dispatch(IrradianceResolution / 8, IrradianceResolution / 8, 6);
 
             // Specular Prefiltered CubeMap
             deviceContext.CSSetShader(PrefilterEnvShader);
-            deviceContext.CSSetConstantBuffer(0, PrefilterBuffer);
+            deviceContext.CSSetConstantBuffer(ShaderSlots.PrefilterConstants, PrefilterBuffer);
             for (int mip = 0; mip < PrefilterMipLevels; mip++)
             {
                 uint mipSize = (uint)(EnvironmentResolution >> mip);
@@ -384,15 +388,15 @@ namespace TransportX.Rendering.Pipelines
                     SourceResolution = EnvironmentResolution,
                 };
                 deviceContext.UpdateSubresource(prefilterConstants, PrefilterBuffer);
-                deviceContext.CSSetUnorderedAccessView(0, PrefilteredUAVs[mip]);
+                deviceContext.CSSetUnorderedAccessView(ShaderSlots.Output, PrefilteredUAVs[mip]);
 
                 uint groups = (mipSize + 7) / 8;
                 deviceContext.Dispatch(groups, groups, 6);
             }
 
-            deviceContext.CSSetUnorderedAccessView(0, null!);
-            deviceContext.CSSetShaderResource(0, null!);
-            deviceContext.CSSetConstantBuffer(0, null!);
+            deviceContext.CSSetUnorderedAccessView(ShaderSlots.Output, null!);
+            deviceContext.CSSetShaderResource(ShaderSlots.EnvironmentTexture, null!);
+            deviceContext.CSSetConstantBuffer(ShaderSlots.PrefilterConstants, null!);
             deviceContext.CSSetShader(null!);
 
             IsGenerated = true;
@@ -403,11 +407,13 @@ namespace TransportX.Rendering.Pipelines
         {
             ID3D11DeviceContext deviceContext = Resources.Context.DeviceContext;
 
-            deviceContext.PSSetSampler(1, BrdfSamplerState);
+            deviceContext.PSSetSampler(MainShaderSlots.PixelTextures.EnvironmentIBL, TextureSamplerState);
+            deviceContext.PSSetSampler(MainShaderSlots.PixelTextures.BrdfLut, BrdfSamplerState);
+            deviceContext.PSSetSampler(MainShaderSlots.PixelTextures.IrradianceIBL, TextureSamplerState);
 
-            deviceContext.PSSetShaderResource(10, PrefilteredSRV);
-            deviceContext.PSSetShaderResource(11, BrdfLutTexture);
-            deviceContext.PSSetShaderResource(13, IrradianceSRV);
+            deviceContext.PSSetShaderResource(MainShaderSlots.PixelTextures.EnvironmentIBL, PrefilteredSRV);
+            deviceContext.PSSetShaderResource(MainShaderSlots.PixelTextures.BrdfLut, BrdfLutTexture);
+            deviceContext.PSSetShaderResource(MainShaderSlots.PixelTextures.IrradianceIBL, IrradianceSRV);
         }
 
 
@@ -419,6 +425,14 @@ namespace TransportX.Rendering.Pipelines
             public float Roughness;
             public float SourceResolution;
             public Vector2 Padding;
+        }
+
+        private static class ShaderSlots
+        {
+            public const uint EnvironmentTexture = 0;
+            public const uint Sampler = 0;
+            public const uint Output = 0;
+            public const uint PrefilterConstants = 0;
         }
     }
 }

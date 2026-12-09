@@ -36,6 +36,7 @@
     <PackageReference Include="Microsoft.Extensions.DependencyModel" Version="10.0.12" />
     <PackageReference Include="SDL3-CS" Version="3.4.20" />
     <PackageReference Include="SDL3-CS.Windows" Version="3.4.20" />
+    <PackageReference Include="SDL3-CS.Windows.Shadercross" Version="3.0.0.15" />
     <PackageReference Include="SharpGLTF.Core" Version="1.0.7" />
     <PackageReference Include="SharpGLTF.Toolkit" Version="1.0.7" />
     <PackageReference Include="Silk.NET.OpenAL" Version="2.23.0" />

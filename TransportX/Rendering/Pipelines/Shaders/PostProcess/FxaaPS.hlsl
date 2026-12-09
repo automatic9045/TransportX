@@ -21,7 +21,10 @@ float3 SrgbToLinear(float3 srgb)
 {
     float3 low = srgb / 12.92;
     float3 high = pow(max((srgb + 0.055) / 1.055, 0.0), 2.4);
-    return (srgb <= 0.04045) ? low : high;
+    return float3(
+        srgb.r <= 0.04045 ? low.r : high.r,
+        srgb.g <= 0.04045 ? low.g : high.g,
+        srgb.b <= 0.04045 ? low.b : high.b);
 }
 
 float4 main(PSInput input) : SV_Target

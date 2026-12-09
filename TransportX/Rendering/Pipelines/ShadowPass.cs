@@ -21,6 +21,8 @@ namespace TransportX.Rendering.Pipelines
         private const int CascadeCount = 3;
         private static readonly IReadOnlyList<float> CascadeRadii = [20, 70, 250];
 
+        private const uint ShadowVertexConstantSlot = 0;
+
 
         protected readonly RenderResourceSet Resources;
         protected readonly ShadowOptions Options;
@@ -185,7 +187,7 @@ namespace TransportX.Rendering.Pipelines
         {
             ID3D11DeviceContext deviceContext = Resources.Context.DeviceContext;
 
-            deviceContext.VSSetConstantBuffer(1, ShadowBuffer);
+            deviceContext.VSSetConstantBuffer(ShadowVertexConstantSlot, ShadowBuffer);
             Resources.Context.ApplyState(PipelineState);
 
             for (int i = 0; i < CascadeCount; i++)
@@ -257,10 +259,10 @@ namespace TransportX.Rendering.Pipelines
             ID3D11DeviceContext deviceContext = Resources.Context.DeviceContext;
 
             deviceContext.UpdateSubresource(csmConstants, SamplingBuffer);
-            deviceContext.PSSetConstantBuffer(3, SamplingBuffer);
+            deviceContext.PSSetConstantBuffer(MainShaderSlots.PixelConstants.CSMSampling, SamplingBuffer);
 
-            deviceContext.PSSetShaderResource(12, ShadowMap.ShaderResourceView);
-            deviceContext.PSSetSampler(2, ComparisonSamplerState);
+            deviceContext.PSSetShaderResource(MainShaderSlots.PixelTextures.ShadowMap, ShadowMap.ShaderResourceView);
+            deviceContext.PSSetSampler(MainShaderSlots.PixelTextures.ShadowMap, ComparisonSamplerState);
         }
     }
 }

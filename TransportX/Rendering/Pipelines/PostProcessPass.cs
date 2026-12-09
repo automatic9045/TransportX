@@ -236,7 +236,7 @@ namespace TransportX.Rendering.Pipelines
             if (Buffer is null) return;
 
             ID3D11DeviceContext deviceContext = Resources.Context.DeviceContext;
-            deviceContext.PSSetSampler(0, SamplerState);
+            deviceContext.PSSetSamplers(ShaderSlots.Sampler, 2, [SamplerState, SamplerState]);
 
 
             // 1. Deferred Lighting
@@ -246,13 +246,13 @@ namespace TransportX.Rendering.Pipelines
             deviceContext.OMSetRenderTargets(Buffer.ResolvedHdrBuffer.RenderTargetView, null);
             deviceContext.RSSetViewport(0, 0, Buffer.Size.Width, Buffer.Size.Height);
 
-            deviceContext.PSSetShaderResource(0, Buffer.AmbientBuffer.ShaderResourceView);
-            deviceContext.PSSetShaderResource(1, Buffer.DirectionalBuffer.ShaderResourceView);
-            deviceContext.PSSetShaderResource(2, Buffer.RawShadowDepthBuffer.ShaderResourceView);
+            deviceContext.PSSetShaderResource(ShaderSlots.DeferredLighting.Ambient, Buffer.AmbientBuffer.ShaderResourceView);
+            deviceContext.PSSetShaderResource(ShaderSlots.DeferredLighting.Directional, Buffer.DirectionalBuffer.ShaderResourceView);
+            deviceContext.PSSetShaderResource(ShaderSlots.DeferredLighting.RawShadow, Buffer.RawShadowDepthBuffer.ShaderResourceView);
             deviceContext.Draw(3, 0);
-            deviceContext.PSSetShaderResource(0, null!);
-            deviceContext.PSSetShaderResource(1, null!);
-            deviceContext.PSSetShaderResource(2, null!);
+            deviceContext.PSSetShaderResource(ShaderSlots.DeferredLighting.Ambient, null!);
+            deviceContext.PSSetShaderResource(ShaderSlots.DeferredLighting.Directional, null!);
+            deviceContext.PSSetShaderResource(ShaderSlots.DeferredLighting.RawShadow, null!);
 
 
             // 2. Luminance Extraction (Compute Shader Histogram)
@@ -261,23 +261,24 @@ namespace TransportX.Rendering.Pipelines
             deviceContext.ClearUnorderedAccessView(Buffer.HistogramUAV, Int4.Zero);
 
             deviceContext.CSSetShader(LuminanceHistogramShader);
-            deviceContext.CSSetShaderResource(0, Buffer.ResolvedHdrBuffer.ShaderResourceView);
-            deviceContext.CSSetShaderResource(1, Buffer.RawShadowDepthBuffer.ShaderResourceView);
-            deviceContext.CSSetUnorderedAccessView(0, Buffer.HistogramUAV);
+            deviceContext.CSSetShaderResource(ShaderSlots.LuminanceHistogram.Hdr, Buffer.ResolvedHdrBuffer.ShaderResourceView);
+            deviceContext.CSSetShaderResource(ShaderSlots.LuminanceHistogram.RawShadowDepth, Buffer.RawShadowDepthBuffer.ShaderResourceView);
+            deviceContext.CSSetUnorderedAccessView(ShaderSlots.LuminanceHistogram.Histogram, Buffer.HistogramUAV);
 
             uint groupsX = (uint)(((Buffer.Size.Width + 1) / 2 + 15) / 16);
             uint groupsY = (uint)(((Buffer.Size.Height + 1) / 2 + 15) / 16);
             deviceContext.Dispatch(groupsX, groupsY, 1);
 
-            deviceContext.CSSetShaderResource(0, null!);
-            deviceContext.CSSetShaderResource(1, null!);
+            deviceContext.CSSetShaderResource(ShaderSlots.LuminanceHistogram.Hdr, null!);
+            deviceContext.CSSetShaderResource(ShaderSlots.LuminanceHistogram.RawShadowDepth, null!);
 
             deviceContext.CSSetShader(LuminanceAverageShader);
-            deviceContext.CSSetUnorderedAccessView(1, Buffer.LuminanceUAV);
+            deviceContext.CSSetUnorderedAccessView(ShaderSlots.LuminanceAverage.Luminance, Buffer.LuminanceUAV);
+            deviceContext.CSSetUnorderedAccessView(ShaderSlots.LuminanceAverage.Histogram, Buffer.HistogramUAV);
             deviceContext.Dispatch(1, 1, 1);
 
-            deviceContext.CSSetUnorderedAccessView(0, null!);
-            deviceContext.CSSetUnorderedAccessView(1, null!);
+            deviceContext.CSSetUnorderedAccessView(ShaderSlots.LuminanceAverage.Luminance, null!);
+            deviceContext.CSSetUnorderedAccessView(ShaderSlots.LuminanceAverage.Histogram, null!);
             deviceContext.CSSetShader(null!);
 
             int writeIndex = StagingIndex < 0 ? 0 : 1 - StagingIndex;
@@ -348,25 +349,24 @@ namespace TransportX.Rendering.Pipelines
             };
             deviceContext.UpdateSubresource(postProcessConstants, PostProcessBuffer);
 
-            deviceContext.PSSetConstantBuffer(0, PostProcessBuffer);
-            deviceContext.PSSetConstantBuffer(1, BlurBuffer);
-
 
             // 3. Extract
 
             Resources.Context.ApplyState(ExtractState);
+            deviceContext.PSSetConstantBuffer(ShaderSlots.Constant, PostProcessBuffer);
 
             deviceContext.OMSetRenderTargets(Buffer.BloomMips[0].RenderTargetView, null);
             deviceContext.RSSetViewport(0, 0, Buffer.BloomMips[0].Size.Width, Buffer.BloomMips[0].Size.Height);
 
-            deviceContext.PSSetShaderResource(0, Buffer.ResolvedHdrBuffer.ShaderResourceView);
+            deviceContext.PSSetShaderResource(ShaderSlots.InputTexture, Buffer.ResolvedHdrBuffer.ShaderResourceView);
             deviceContext.Draw(3, 0);
-            deviceContext.PSSetShaderResource(0, null!);
+            deviceContext.PSSetShaderResource(ShaderSlots.InputTexture, null!);
 
 
             // 4. Downsample
 
             Resources.Context.ApplyState(DownsampleState);
+            deviceContext.PSSetConstantBuffer(ShaderSlots.Constant, BlurBuffer);
 
             for (int i = 0; i < Buffer.BloomMips.Count - 1; i++)
             {
@@ -382,9 +382,9 @@ namespace TransportX.Rendering.Pipelines
                 };
                 deviceContext.UpdateSubresource(blur, BlurBuffer);
 
-                deviceContext.PSSetShaderResource(0, Buffer.BloomMips[i].ShaderResourceView);
+                deviceContext.PSSetShaderResource(ShaderSlots.InputTexture, Buffer.BloomMips[i].ShaderResourceView);
                 deviceContext.Draw(3, 0);
-                deviceContext.PSSetShaderResource(0, null!);
+                deviceContext.PSSetShaderResource(ShaderSlots.InputTexture, null!);
             }
 
 
@@ -405,24 +405,25 @@ namespace TransportX.Rendering.Pipelines
                 };
                 deviceContext.UpdateSubresource(blur, BlurBuffer);
 
-                deviceContext.PSSetShaderResource(0, Buffer.BloomMips[i].ShaderResourceView);
+                deviceContext.PSSetShaderResource(ShaderSlots.InputTexture, Buffer.BloomMips[i].ShaderResourceView);
                 deviceContext.Draw(3, 0);
-                deviceContext.PSSetShaderResource(0, null!);
+                deviceContext.PSSetShaderResource(ShaderSlots.InputTexture, null!);
             }
 
 
             // 6. Composite
 
             Resources.Context.ApplyState(CompositeState);
+            deviceContext.PSSetConstantBuffer(ShaderSlots.Constant, PostProcessBuffer);
 
             deviceContext.OMSetRenderTargets(Buffer.LdrBuffer.RenderTargetView, null);
             deviceContext.RSSetViewport(0, 0, Buffer.Size.Width, Buffer.Size.Height);
 
-            deviceContext.PSSetShaderResource(0, Buffer.ResolvedHdrBuffer.ShaderResourceView);
-            deviceContext.PSSetShaderResource(1, Buffer.BloomMips[0].ShaderResourceView);
+            deviceContext.PSSetShaderResource(ShaderSlots.Composite.Hdr, Buffer.ResolvedHdrBuffer.ShaderResourceView);
+            deviceContext.PSSetShaderResource(ShaderSlots.Composite.Bloom, Buffer.BloomMips[0].ShaderResourceView);
             deviceContext.Draw(3, 0);
-            deviceContext.PSSetShaderResource(0, null!);
-            deviceContext.PSSetShaderResource(1, null!);
+            deviceContext.PSSetShaderResource(ShaderSlots.Composite.Hdr, null!);
+            deviceContext.PSSetShaderResource(ShaderSlots.Composite.Bloom, null!);
 
 
             // 7. FXAA (Antialiasing)
@@ -432,9 +433,9 @@ namespace TransportX.Rendering.Pipelines
             deviceContext.OMSetRenderTargets(context.Surface.RenderTarget!, null);
             deviceContext.RSSetViewport(0, 0, Buffer.Size.Width, Buffer.Size.Height);
 
-            deviceContext.PSSetShaderResource(0, Buffer.LdrBuffer.ShaderResourceView);
+            deviceContext.PSSetShaderResource(ShaderSlots.InputTexture, Buffer.LdrBuffer.ShaderResourceView);
             deviceContext.Draw(3, 0);
-            deviceContext.PSSetShaderResource(0, null!);
+            deviceContext.PSSetShaderResource(ShaderSlots.InputTexture, null!);
         }
 
 
@@ -450,6 +451,39 @@ namespace TransportX.Rendering.Pipelines
 
             public BlurConstants()
             {
+            }
+        }
+
+        private static class ShaderSlots
+        {
+            public const uint Constant = 0;
+            public const uint InputTexture = 0;
+            public const uint Sampler = 0;
+
+            public static class DeferredLighting
+            {
+                public const uint Ambient = 0;
+                public const uint Directional = 1;
+                public const uint RawShadow = 2;
+            }
+
+            public static class LuminanceHistogram
+            {
+                public const uint Hdr = 0;
+                public const uint RawShadowDepth = 1;
+                public const uint Histogram = 0;
+            }
+
+            public static class LuminanceAverage
+            {
+                public const uint Luminance = 0;
+                public const uint Histogram = 1;
+            }
+
+            public static class Composite
+            {
+                public const uint Hdr = 0;
+                public const uint Bloom = 1;
             }
         }
     }

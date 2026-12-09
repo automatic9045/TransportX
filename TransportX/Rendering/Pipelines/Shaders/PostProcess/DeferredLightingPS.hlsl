@@ -1,7 +1,6 @@
 ﻿Texture2D AmbientTexture : register(t0);
 Texture2D DirectionalTexture : register(t1);
 Texture2D RawShadowTexture : register(t2);
-SamplerState Sampler : register(s0);
 
 struct PS_IN
 {
