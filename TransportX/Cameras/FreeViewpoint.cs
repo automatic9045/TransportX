@@ -11,7 +11,13 @@ namespace TransportX.Cameras
 {
     public class FreeViewpoint : Viewpoint
     {
+        private const float MinFocusDistance = 5;
+        private const float MaxFocusDistance = 500;
+
+
         private new readonly Rotator Rotator;
+
+        private float? PanFocusDistance = null;
 
         public Vector2 Angle => Rotator.Angle;
 
@@ -22,6 +28,7 @@ namespace TransportX.Cameras
 
         public void Locate(CameraPose cameraPose)
         {
+            PanFocusDistance = null;
             Rotator.Update(cameraPose.Angle);
             WorldPose worldPose = new(cameraPose.Chunk, new Pose(cameraPose.Position, Rotator.Rotation));
             Locate(worldPose);
@@ -36,30 +43,45 @@ namespace TransportX.Cameras
                 Locate(worldPose);
             }
 
-            if (context.Pan.HasValue && context.Pan.Value != Vector2.Zero)
+            if (context.Pan.HasValue)
             {
-                Vector2 amount = 72 * new Vector2(-context.Pan.Value.X, context.Pan.Value.Y);
+                PanFocusDistance ??= GetFocusDistance(context);
+                if (context.Pan.Value != Vector2.Zero)
+                {
+                    float worldPerScreenHeight = 2 * PanFocusDistance.Value * float.Tan(FieldOfView * 0.5f);
+                    Vector2 amount = worldPerScreenHeight * new Vector2(-context.Pan.Value.X, context.Pan.Value.Y);
 
-                Vector3 right = Vector3.Transform(Vector3.UnitX, WorldPose.Pose.Orientation);
-                Vector3 forward = Vector3.Transform(Vector3.UnitZ, WorldPose.Pose.Orientation);
-                right.Y = forward.Y = 0;
+                    Quaternion yawRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, Rotator.Angle.Y);
+                    Vector3 right = Vector3.Transform(Vector3.UnitX, yawRotation);
+                    Vector3 forward = Vector3.Transform(Vector3.UnitZ, yawRotation);
 
-                right = Vector3.Normalize(right);
-                forward = Vector3.Normalize(forward);
-
-                Vector3 r = right * amount.X + forward * amount.Y;
-                WorldPose worldPose = WorldPose * new Pose(r);
-                Locate(worldPose);
+                    Vector3 r = right * amount.X + forward * amount.Y;
+                    WorldPose worldPose = WorldPose * new Pose(r);
+                    Locate(worldPose);
+                }
+            }
+            else
+            {
+                PanFocusDistance = null;
             }
 
             if (context.Zoom != 0)
             {
-                Move(new Pose(0, 0, 2 * context.Zoom));
+                float distance = GetFocusDistance(context);
+                float speed = float.Clamp(distance * 0.1f, 1, 50);
+                Move(new Pose(0, 0, speed * context.Zoom));
             }
+        }
+
+        private float GetFocusDistance(in ViewpointContext context)
+        {
+            float distance = context.FocusDistance ?? float.Abs(WorldPose.Pose.Position.Y);
+            return float.Clamp(distance, MinFocusDistance, MaxFocusDistance);
         }
 
         public override void Reset()
         {
+            PanFocusDistance = null;
             Rotator.Reset();
 
             Vector3 position = WorldPose.Pose.Position with

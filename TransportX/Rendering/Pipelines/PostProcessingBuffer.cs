@@ -34,6 +34,7 @@ namespace TransportX.Rendering.Pipelines
         public ID3D11Buffer HistogramBuffer { get; }
         public ID3D11UnorderedAccessView HistogramUAV { get; }
         public IReadOnlyList<ID3D11Texture2D> StagingTextures { get; }
+        public IReadOnlyList<ID3D11Texture2D> DepthStagingTextures { get; }
 
         public IReadOnlyList<RenderTexture> BloomMips { get; }
         public RenderTexture LdrBuffer { get; }
@@ -111,11 +112,18 @@ namespace TransportX.Rendering.Pipelines
                 CPUAccessFlags = CpuAccessFlags.Read,
             };
             ID3D11Texture2D[] stagingTextures = new ID3D11Texture2D[StagingTextureCount];
+            Texture2DDescription depthStagingDesc = stagingDesc with
+            {
+                Format = Format.R16G16_Float,
+            };
+            ID3D11Texture2D[] depthStagingTextures = new ID3D11Texture2D[StagingTextureCount];
             for (int i = 0; i < StagingTextureCount; i++)
             {
                 stagingTextures[i] = Context.Device.CreateTexture2D(stagingDesc);
+                depthStagingTextures[i] = Context.Device.CreateTexture2D(depthStagingDesc);
             }
             StagingTextures = stagingTextures;
+            DepthStagingTextures = depthStagingTextures;
 
             desc.Format = Format.R11G11B10_Float;
             RenderTexture[] bloomMips = new RenderTexture[BloomMipCount];
@@ -168,7 +176,11 @@ namespace TransportX.Rendering.Pipelines
             LuminanceBuffer.Dispose();
             HistogramUAV.Dispose();
             HistogramBuffer.Dispose();
-            for (int i = 0; i < StagingTextureCount; i++) StagingTextures[i].Dispose();
+            for (int i = 0; i < StagingTextureCount; i++)
+            {
+                StagingTextures[i].Dispose();
+                DepthStagingTextures[i].Dispose();
+            }
 
             for (int i = 0; i < BloomMipCount; i++) BloomMips[i].Dispose();
             LdrBuffer.Dispose();
@@ -185,7 +197,7 @@ namespace TransportX.Rendering.Pipelines
 
             Context.ClearRenderTargetView(AmbientBuffer.RenderTargetView, Colors.Gray);
             Context.ClearRenderTargetView(DirectionalBuffer.RenderTargetView, Colors.Black);
-            Context.ClearRenderTargetView(RawShadowDepthBuffer.RenderTargetView, new Color4(1, 10000, 0, 0));
+            Context.ClearRenderTargetView(RawShadowDepthBuffer.RenderTargetView, new Color4(1, float.PositiveInfinity, 0, 0));
             Context.ClearDepthStencilView(DepthStencil, DepthStencilClearFlags.Depth | DepthStencilClearFlags.Stencil, 1, 0);
         }
     }

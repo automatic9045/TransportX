@@ -25,6 +25,9 @@ namespace TransportX.Rendering.Pipelines
         protected readonly IReadOnlyList<IRenderPass> Passes;
 
         protected readonly SceneCapturePass SceneCapturePass;
+        protected readonly PostProcessPass PostProcessPass;
+
+        public float? CenterDepth => PostProcessPass.CenterDepth;
 
         public Renderer(Platform platform, IGraphicsHost graphicsHost, IGraphicsClient graphicsClient, RendererOptions options)
         {
@@ -86,13 +89,13 @@ namespace TransportX.Rendering.Pipelines
             OpaquePass opaquePass = new(Resources);
             ShadowPass shadowPass = new(Resources, Options.ShadowOptions);
             IBLPass iblPass = new(Resources);
-            PostProcessPass postProcessPass = new(Resources);
+            PostProcessPass = new PostProcessPass(Resources);
             DebugPass debugPass = new(Resources);
-            PostProcessSetupPass postProessSetupPass = new(Resources, postProcessPass);
+            PostProcessSetupPass postProessSetupPass = new(Resources, PostProcessPass);
 
             SceneCapturePass = new SceneCapturePass(Resources);
 
-            Passes = [shadowPass, SceneCapturePass, postProessSetupPass, iblPass, opaquePass, postProcessPass, debugPass];
+            Passes = [shadowPass, SceneCapturePass, postProessSetupPass, iblPass, opaquePass, PostProcessPass, debugPass];
         }
 
         public void Dispose()

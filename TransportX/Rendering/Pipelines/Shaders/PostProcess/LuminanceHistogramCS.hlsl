@@ -25,7 +25,7 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID, uint groupIndex : SV_Gro
     if (coord.x < width && coord.y < height)
     {
         float depth = RawShadowDepthTexture.Load(int3(coord, 0)).g;
-        if (depth < 1000.0)
+        if (isfinite(depth))
         {
             float3 hdr = HDRTexture.Load(int3(coord, 0)).rgb;
             float luminance = dot(hdr, float3(0.2126, 0.7152, 0.0722));

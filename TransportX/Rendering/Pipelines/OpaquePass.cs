@@ -148,7 +148,11 @@ namespace TransportX.Rendering.Pipelines
                 OutputMode = (uint)context.OutputMode,
                 ViewportSizeInverse = new Vector2(1f / context.ViewportSize.Width, 1f / context.ViewportSize.Height),
             };
-            Resources.Context.DeviceContext.UpdateSubresource(sceneConstants, Resources.SceneBuffer);
+            SceneConstants backgroundSceneConstants = sceneConstants with
+            {
+                PassFlags = (uint)(context.Flags | RenderPassFlags.DisableShadows | RenderPassFlags.InfiniteDepth),
+            };
+            Resources.Context.DeviceContext.UpdateSubresource(backgroundSceneConstants, Resources.SceneBuffer);
 
             EnvironmentConstants environmentConstants = new()
             {
@@ -161,6 +165,7 @@ namespace TransportX.Rendering.Pipelines
 
             RenderBackground(context, world);
             Resources.Context.DeviceContext.ClearDepthStencilView(context.Surface.DepthStencil, DepthStencilClearFlags.Depth | DepthStencilClearFlags.Stencil, 1, 0);
+            Resources.Context.DeviceContext.UpdateSubresource(sceneConstants, Resources.SceneBuffer);
             RenderScene(context, world, viewProjection);
         }
 

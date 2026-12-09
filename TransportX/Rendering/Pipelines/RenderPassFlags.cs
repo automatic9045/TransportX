@@ -12,5 +12,6 @@ namespace TransportX.Rendering.Pipelines
         None = 0,
         Reflect = 1 << 0,
         DisableShadows = 1 << 1,
+        InfiniteDepth = 1 << 2,
     }
 }

@@ -87,6 +87,7 @@ static const uint OUTPUTMODE_FORWARD = 1;
 static const uint PASSFLAGS_NONE = 0;
 static const uint PASSFLAGS_REFLECT = 1 << 0;
 static const uint PASSFLAGS_DISABLESHADOWS = 1 << 1;
+static const uint PASSFLAGS_INFINITEDEPTH = 1 << 2;
 
 static const uint TEXSAMPLEMODE_NONE = 0;
 static const uint TEXSAMPLEMODE_TEXTURE = 1;
@@ -382,6 +383,6 @@ PS_OUT main(PS_IN input)
             break;
     }
 
-    output.RawShadowDepth = float4(shadow, input.ViewDepth, 0.0, 0.0);
+    output.RawShadowDepth = (PassFlags & PASSFLAGS_INFINITEDEPTH) != 0 ? float4(1.0, asfloat(0x7F800000), 0.0, 0.0) : float4(shadow, input.ViewDepth, 0.0, 0.0);
     return output;
 }

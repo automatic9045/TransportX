@@ -109,6 +109,7 @@ namespace TransportX.Cameras
                 Pan = PanButton.IsPressed ? PanDelta / height : null,
                 Rotate = new Vector2(RotateDelta.X / width, RotateDelta.Y / height),
                 Zoom = ZoomDelta,
+                FocusDistance = null,
             };
 
             PanDelta = Vector2.Zero;

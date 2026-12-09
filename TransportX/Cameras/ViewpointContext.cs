@@ -12,5 +12,6 @@ namespace TransportX.Cameras
         public required Vector2? Pan { get; init; }
         public required Vector2 Rotate { get; init; }
         public required float Zoom { get; init; }
+        public required float? FocusDistance { get; init; }
     }
 }

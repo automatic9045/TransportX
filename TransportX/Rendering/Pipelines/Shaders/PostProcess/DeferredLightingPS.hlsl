@@ -18,32 +18,43 @@ float4 main(PS_IN input) : SV_Target0
 
     float2 centerSample = RawShadowTexture.Load(int3(centerCoord, 0)).rg;
     float centerDepth = centerSample.g;
-    float depthThreshold = max(0.05, centerDepth * 0.02);
-    float invTwoSigmaSq = 1.0 / (2.0 * depthThreshold * depthThreshold);
+    float currentShadow = centerSample.r;
 
-    const float weights[9] = { 1, 2, 1, 2, 4, 2, 1, 2, 1 };
-
-    float spatialBlur = 0.0;
-    float totalWeight = 0.0;
-
-    [unroll]
-    for (int x = -1; x <= 1; ++x)
+    if (isfinite(centerDepth))
     {
-        [unroll]
-        for (int y = -1; y <= 1; ++y)
-        {
-            int2 sampleCoord = clamp(centerCoord + int2(x, y), int2(0, 0), maxCoord);
-            float2 neighbor = RawShadowTexture.Load(int3(sampleCoord, 0)).rg;
-            float depthDiff = neighbor.g - centerDepth;
-            float depthWeight = exp(-(depthDiff * depthDiff) * invTwoSigmaSq);
+        float depthThreshold = max(0.05, centerDepth * 0.02);
+        float invTwoSigmaSq = 1.0 / (2.0 * depthThreshold * depthThreshold);
 
-            float w = weights[(x + 1) + (y + 1) * 3] * depthWeight;
-            spatialBlur += neighbor.r * w;
-            totalWeight += w;
+        const float weights[9] = { 1, 2, 1, 2, 4, 2, 1, 2, 1 };
+
+        float spatialBlur = 0.0;
+        float totalWeight = 0.0;
+
+        [unroll]
+        for (int x = -1; x <= 1; ++x)
+        {
+            [unroll]
+            for (int y = -1; y <= 1; ++y)
+            {
+                int2 sampleCoord = clamp(centerCoord + int2(x, y), int2(0, 0), maxCoord);
+                float2 neighbor = RawShadowTexture.Load(int3(sampleCoord, 0)).rg;
+                if (!isfinite(neighbor.g))
+                    continue;
+
+                float depthDiff = neighbor.g - centerDepth;
+                float depthWeight = exp(-(depthDiff * depthDiff) * invTwoSigmaSq);
+
+                float w = weights[(x + 1) + (y + 1) * 3] * depthWeight;
+                spatialBlur += neighbor.r * w;
+                totalWeight += w;
+            }
+        }
+
+        if (0.0 < totalWeight)
+        {
+            currentShadow = spatialBlur / totalWeight;
         }
     }
-
-    float currentShadow = (0.0 < totalWeight) ? (spatialBlur / totalWeight) : centerSample.r;
 
     float3 ambient = AmbientTexture.Load(int3(centerCoord, 0)).rgb;
     float3 directional = DirectionalTexture.Load(int3(centerCoord, 0)).rgb;

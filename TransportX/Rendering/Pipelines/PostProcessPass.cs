@@ -43,6 +43,8 @@ namespace TransportX.Rendering.Pipelines
         private bool IsExposureInitialized = false;
         private float Exposure = 1;
 
+        public float? CenterDepth { get; private set; } = null;
+
         public PostProcessPass(RenderResourceSet resources)
         {
             Resources = resources;
@@ -215,6 +217,7 @@ namespace TransportX.Rendering.Pipelines
             Buffer?.Dispose();
             Buffer = null;
             StagingIndex = -1;
+            CenterDepth = null;
         }
 
         public void Setup(ID3D11DepthStencilView depthStencil, SizeI size)
@@ -280,17 +283,22 @@ namespace TransportX.Rendering.Pipelines
             int writeIndex = StagingIndex < 0 ? 0 : 1 - StagingIndex;
             deviceContext.CopyResource(Buffer.StagingTextures[writeIndex], Buffer.LuminanceBuffer.Texture);
 
+            int centerX = Buffer.Size.Width / 2;
+            int centerY = Buffer.Size.Height / 2;
+            deviceContext.CopySubresourceRegion(Buffer.DepthStagingTextures[writeIndex], 0, 0, 0, 0, Buffer.RawShadowDepthBuffer.Texture, 0, new Box(centerX, centerY, 0, centerX + 1, centerY + 1, 1));
+
             EnvironmentProfile environment = world.DefaultEnvironment;
             if (0 <= StagingIndex)
             {
                 int readIndex = StagingIndex;
                 MappedSubresource map = deviceContext.Map(Buffer.StagingTextures[readIndex], 0, MapMode.Read, MapFlags.None);
-                float sceneLuminanceLog;
-                unsafe
-                {
-                    sceneLuminanceLog = (float)Unsafe.Read<Half>(map.DataPointer.ToPointer());
-                }
+                float sceneLuminanceLog = (float)map.AsSpan<Half>(1)[0];
                 deviceContext.Unmap(Buffer.StagingTextures[readIndex], 0);
+
+                MappedSubresource depthMap = deviceContext.Map(Buffer.DepthStagingTextures[readIndex], 0, MapMode.Read, MapFlags.None);
+                float centerDepth = (float)depthMap.AsSpan<Half>(2)[1];
+                deviceContext.Unmap(Buffer.DepthStagingTextures[readIndex], 0);
+                CenterDepth = float.IsFinite(centerDepth) && 0 < centerDepth ? centerDepth : null;
 
                 float targetExposure = float.Clamp(environment.Exposure.Key / (float.Exp(sceneLuminanceLog) + 0.0001f), environment.Exposure.Min, environment.Exposure.Max);
                 if (!IsExposureInitialized)
