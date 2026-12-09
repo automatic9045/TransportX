@@ -131,6 +131,15 @@ namespace TransportX.Input
         F23 = 114,
         F24 = 115,
 
+        International1 = 135,
+        International2 = 136,
+        International3 = 137,
+        International4 = 138,
+        International5 = 139,
+
+        Lang1 = 144,
+        Lang2 = 145,
+
         ControlLeft = 224,
         ShiftLeft = 225,
         AltLeft = 226,
