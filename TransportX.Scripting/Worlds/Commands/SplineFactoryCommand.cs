@@ -27,7 +27,7 @@ namespace TransportX.Scripting.Worlds.Commands
 
         public string? Key
         {
-            get => field;
+            get;
             set => field = SplineFactory.DebugName = value;
         } = null;
 

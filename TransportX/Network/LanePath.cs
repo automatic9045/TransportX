@@ -44,7 +44,7 @@ namespace TransportX.Network
         public Vector4 DebugColor { get; set; } = Vector4.One;
         public string? DebugName
         {
-            get => field;
+            get;
             set
             {
                 field = value;
@@ -224,13 +224,13 @@ namespace TransportX.Network
                 }
 
                 DebugSpineMaterial = Material.Default();
-                Mesh spineMesh = Mesh.Create(context.Device, "Spine", spineVertices.ToArray(), spineIndices.ToArray(), DebugSpineMaterial, SDL.GPUPrimitiveType.LineList);
+                Mesh spineMesh = Mesh.Create(context.Device, "Spine", [.. spineVertices], [.. spineIndices], DebugSpineMaterial, SDL.GPUPrimitiveType.LineList);
 
                 Mesh? wingMesh = null;
                 if (0 < wingIndices.Count)
                 {
                     DebugWingMaterial = Material.Default();
-                    wingMesh = Mesh.Create(context.Device, "Wing", wingVertices.ToArray(), wingIndices.ToArray(), DebugWingMaterial, SDL.GPUPrimitiveType.LineList);
+                    wingMesh = Mesh.Create(context.Device, "Wing", [.. wingVertices], [.. wingIndices], DebugWingMaterial, SDL.GPUPrimitiveType.LineList);
                 }
 
                 DebugModel = new LanePathDebugModel(spineMesh, wingMesh);
@@ -238,10 +238,7 @@ namespace TransportX.Network
 
             Vector4 linearDebugColor = DebugColor.ToLinear();
             DebugSpineMaterial!.BaseColor = linearDebugColor;
-            if (DebugWingMaterial is not null)
-            {
-                DebugWingMaterial.BaseColor = new Vector4(linearDebugColor.AsVector3(), DebugColor.W * 0.25f);
-            }
+            DebugWingMaterial?.BaseColor = new Vector4(linearDebugColor.AsVector3(), DebugColor.W * 0.25f);
 
             Matrix4x4 world = (Owner.WorldPose.Pose * context.ChunkOffset.Pose).ToMatrix4x4();
             context.DrawModel(DebugModel, world);

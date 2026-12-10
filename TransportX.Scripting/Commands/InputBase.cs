@@ -9,7 +9,6 @@ using TransportX.Input;
 using TransportX.Input.Configuration;
 
 using TransportX.Scripting.Collections;
-using TransportX.Scripting.Input;
 
 namespace TransportX.Scripting.Commands
 {

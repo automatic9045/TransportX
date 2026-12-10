@@ -5,8 +5,6 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using TransportX.Rendering.Backend.SDL;
-
 namespace TransportX.Rendering
 {
     public class Material : ICloneable

@@ -32,7 +32,7 @@ namespace TransportX.Extensions.Network.Elements
             if (segments.Length == 0) throw new ArgumentException("セグメント列が空です。", nameof(segments));
 
             Segments = segments;
-            Length = segments[segments.Length - 1].ToS;
+            Length = segments[^1].ToS;
 
             Pose transition = GetPose(Length);
             Inlet = new NetworkPort(nameof(Inlet), this, Pose.CreateRotationY(float.Pi), outletLayout.Opposition);
