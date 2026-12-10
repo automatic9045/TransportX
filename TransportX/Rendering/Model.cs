@@ -28,7 +28,7 @@ namespace TransportX.Rendering
 
         public virtual string? DebugName
         {
-            get => field;
+            get;
             set
             {
                 field = value;

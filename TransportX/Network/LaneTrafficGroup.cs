@@ -43,7 +43,7 @@ namespace TransportX.Network
 
         public LaneTrafficGroup(IEnumerable<LaneTrafficType> types)
         {
-            Types = types.Distinct().ToArray();
+            Types = [.. types.Distinct()];
         }
 
         public LaneTrafficGroup(params LaneTrafficType[] types) : this((IEnumerable<LaneTrafficType>)types)

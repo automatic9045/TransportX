@@ -121,7 +121,7 @@ namespace TransportX.Extensions.Network.Elements
             void AddSpline()
             {
                 float offset = segments[0].FromS;
-                SplineSegment[] normalizedSegments = segments.Select(segment => new SplineSegment()
+                SplineSegment[] normalizedSegments = [.. segments.Select(segment => new SplineSegment()
                 {
                     FromS = segment.FromS - offset,
                     ToS = segment.ToS - offset,
@@ -134,7 +134,7 @@ namespace TransportX.Extensions.Network.Elements
                     GradientDelta = segment.GradientDelta,
                     Cant = segment.Cant,
                     CantDelta = segment.CantDelta,
-                }).ToArray();
+                })];
 
                 Spline spline = new(splinePose, OutletLayout, normalizedSegments)
                 {

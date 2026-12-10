@@ -34,7 +34,7 @@ namespace TransportX.Audio
 
         public virtual float Volume
         {
-            get => field;
+            get;
             set
             {
                 field = float.Max(0, value);
@@ -44,7 +44,7 @@ namespace TransportX.Audio
 
         public virtual float Pitch
         {
-            get => field;
+            get;
             set
             {
                 field = float.Clamp(value, MinimumFrequencyRatio, MaxFrequencyRatio);
