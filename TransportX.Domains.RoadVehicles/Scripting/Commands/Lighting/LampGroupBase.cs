@@ -62,7 +62,7 @@ namespace TransportX.Domains.RoadVehicles.Scripting.Commands.Lighting
             {
                 Model = newModel,
             };
-            EmissiveLamp lamp = new(newMaterial, emissive, (float)timeConstant);
+            ILamp lamp = new EmissiveTarget(newMaterial, IEmissiveBlender.Add).CreateLamp(emissive, (float)timeConstant);
 
             return AddLamp(key, lamp);
         }

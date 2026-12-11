@@ -14,7 +14,7 @@ namespace TransportX.Domains.RoadVehicles.Scripting.Commands.Lighting
 {
     public class Brakes : LampGroupBase<LampCommand>
     {
-        private readonly ICollection<ILamp> SourceLamps;
+        private readonly List<ILamp> SourceLamps;
 
         private readonly ScriptKeyedList<string, LampCommand> LampsKey;
         public IReadOnlyScriptKeyedList<string, LampCommand> Lamps => LampsKey;
@@ -39,7 +39,7 @@ namespace TransportX.Domains.RoadVehicles.Scripting.Commands.Lighting
 
         public Brakes Signal(Signal<bool> signal)
         {
-            Parent.Source.BrakeLight.BrakeSignal = signal;
+            Parent.Source.BrakeLight.SwitchSignal = signal;
             return this;
         }
 

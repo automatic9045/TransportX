@@ -10,7 +10,7 @@ namespace TransportX.Domains.RoadVehicles.Lighting
 {
     public class BrakeLight
     {
-        public Signal<bool> BrakeSignal { get; set; } = new(false);
+        public Signal<bool> SwitchSignal { get; set; } = new(false);
         public List<ILamp> Lamps { get; } = [];
 
         public BrakeLight()
@@ -19,7 +19,7 @@ namespace TransportX.Domains.RoadVehicles.Lighting
 
         public void Tick(TimeSpan elapsed)
         {
-            bool isLighting = BrakeSignal.Value;
+            bool isLighting = SwitchSignal.Value;
             for (int i = 0; i < Lamps.Count; i++)
             {
                 Lamps[i].Tick(isLighting, elapsed);
