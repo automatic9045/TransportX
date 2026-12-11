@@ -17,7 +17,7 @@ namespace TransportX.Domains.RoadVehicles.Scripting.Commands.Lighting
         public BlinkerLampGroup Left { get; }
         public BlinkerLampGroup Right { get; }
 
-        public Blinkers(Lighting parent)
+        internal Blinkers(Lighting parent)
         {
             Parent = parent;
 

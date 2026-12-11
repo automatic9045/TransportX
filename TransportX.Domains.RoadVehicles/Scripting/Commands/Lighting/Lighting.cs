@@ -20,6 +20,10 @@ namespace TransportX.Domains.RoadVehicles.Scripting.Commands.Lighting
         public LightingComponent Source { get; }
         IComponent IComponentCommand.Source => Source;
 
+        public EmissiveTargets EmissiveTargets { get; }
+
+        public Head Head { get; }
+        public Positions Positions { get; }
         public Blinkers Blinkers { get; }
         public Brakes Brakes { get; }
 
@@ -28,6 +32,10 @@ namespace TransportX.Domains.RoadVehicles.Scripting.Commands.Lighting
             Avatar = avatar;
             Source = new LightingComponent();
 
+            EmissiveTargets = new EmissiveTargets(this);
+
+            Head = new Head(this);
+            Positions = new Positions(this);
             Blinkers = new Blinkers(this);
             Brakes = new Brakes(this);
         }

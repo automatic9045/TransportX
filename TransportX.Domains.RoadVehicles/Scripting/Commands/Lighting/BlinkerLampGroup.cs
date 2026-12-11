@@ -17,7 +17,7 @@ namespace TransportX.Domains.RoadVehicles.Scripting.Commands.Lighting
         private readonly ScriptKeyedList<string, BlinkerLampCommand> LampsKey;
         public IReadOnlyScriptKeyedList<string, BlinkerLampCommand> Lamps => LampsKey;
 
-        public BlinkerLampGroup(Lighting parent, ICollection<IBlinkerLamp> sourceLamps, string lampName) : base(parent)
+        internal BlinkerLampGroup(Lighting parent, ICollection<IBlinkerLamp> sourceLamps, string lampName) : base(parent)
         {
             SourceLamps = sourceLamps;
             LampsKey = new ScriptKeyedList<string, BlinkerLampCommand>(command => command.Key, Parent.Avatar.ErrorCollector, lampName, BlinkerLampCommand.Empty);
