@@ -19,8 +19,8 @@ namespace TransportX.Scripting.Data.Rendering
         public XmlValue<Color> BaseColor = new(Color.White);
         public XmlValue<float> Metallic = new(0);
         public XmlValue<float> Roughness = new(1);
-        public XmlValue<Color> Emissive = new(Color.White);
-        public XmlValue<float> EmissiveStrength = new(1);
+        public XmlValue<Color> Emissive = new(Color.Black);
+        public XmlValue<float> EmissiveStrength = new(0);
 
         public TextureSlot BaseColorTexture = TextureSlot.Empty;
         public TextureSlot NormalTexture = TextureSlot.Empty;
