@@ -43,7 +43,7 @@ namespace TransportX.Scripting.Worlds.Commands
                     Intensity = data.Bloom.Intensity.Value,
                     Scatter = data.Bloom.Scatter.Value,
                     SoftKnee = data.Bloom.SoftKnee.Value,
-                    Tint = data.Bloom.Tint.Value.ToVector3(),
+                    Tint = data.Bloom.Tint.Value.ToVector3().ToLinear(),
                 },
                 ToneMap = new ToneMapProfile()
                 {

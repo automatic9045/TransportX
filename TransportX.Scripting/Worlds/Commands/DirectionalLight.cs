@@ -29,7 +29,7 @@ namespace TransportX.Scripting.Worlds.Commands
         {
             World.DirectionalLight = World.DirectionalLight with
             {
-                Color = value,
+                Color = value.ToLinear(),
             };
         }
 
