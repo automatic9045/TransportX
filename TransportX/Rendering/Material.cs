@@ -13,18 +13,18 @@ namespace TransportX.Rendering
         {
             Name = string.Empty,
 
-            BaseColor = Vector4.One,
+            BaseColor = ColorRgba.White,
             Metallic = 0,
             Roughness = 1,
-            Emissive = Vector3.Zero,
+            Emissive = ColorRgb.Black,
         };
 
         public required string Name { get; set; }
 
-        public required Vector4 BaseColor { get; set; }
+        public required ColorRgba BaseColor { get; set; }
         public required float Metallic { get; set; }
         public required float Roughness { get; set; }
-        public required Vector3 Emissive { get; set; }
+        public required ColorRgb Emissive { get; set; }
 
         public TextureSlot BaseColorTexture { get; set; } = TextureSlot.Empty;
         public TextureSlot NormalTexture { get; set; } = TextureSlot.Empty;

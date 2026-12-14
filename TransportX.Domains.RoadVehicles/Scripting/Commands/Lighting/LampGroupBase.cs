@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.Linq;
 using System.Numerics;
 using System.Text;
@@ -9,8 +8,6 @@ using System.Threading.Tasks;
 using TransportX.Diagnostics;
 using TransportX.Rendering;
 using TransportX.Spatial;
-
-using TransportX.Extensions.Utilities;
 
 using TransportX.Scripting;
 using TransportX.Scripting.Avatars.Commands;
@@ -41,28 +38,28 @@ namespace TransportX.Domains.RoadVehicles.Scripting.Commands.Lighting
                 : CreateEmptyLamp(key);
         }
 
-        public TCommand AddEmissiveLamp(string key, EmissiveTarget target, Vector3 colorLinear, double intensity, double timeConstant)
+        public TCommand AddEmissiveLamp(string key, EmissiveTarget target, ColorRgb color, double intensity, double timeConstant)
         {
-            ILamp lamp = target.CreateLamp(colorLinear * (float)intensity, (float)timeConstant);
+            ILamp lamp = target.CreateLamp(color * (float)intensity, (float)timeConstant);
             return AddLamp(key, lamp);
         }
 
-        public TCommand AddEmissiveLamp(string key, string emissiveTargetKey, Vector3 colorLinear, double intensity, double timeConstant)
+        public TCommand AddEmissiveLamp(string key, string emissiveTargetKey, ColorRgb color, double intensity, double timeConstant)
         {
             return Parent.EmissiveTargets.All.GetValue(emissiveTargetKey, out EmissiveTargetCommand target)
-                ? AddEmissiveLamp(key, target.Target, colorLinear, intensity, timeConstant)
+                ? AddEmissiveLamp(key, target.Target, color, intensity, timeConstant)
                 : CreateEmptyLamp(key);
         }
 
         public TCommand AddEmissiveLamp(string key, EmissiveTarget target, string colorText, double intensity, double timeConstant)
         {
-            Vector3 activeEmissive = ParseColor(colorText);
+            ColorRgb activeEmissive = ParseColor(colorText);
             return AddEmissiveLamp(key, target, activeEmissive, intensity, timeConstant);
         }
 
         public TCommand AddEmissiveLamp(string key, string emissiveTargetKey, string colorText, double intensity, double timeConstant)
         {
-            Vector3 activeEmissive = ParseColor(colorText);
+            ColorRgb activeEmissive = ParseColor(colorText);
             return Parent.EmissiveTargets.All.GetValue(emissiveTargetKey, out EmissiveTargetCommand target)
                 ? AddEmissiveLamp(key, target.Target, activeEmissive, intensity, timeConstant)
                 : CreateEmptyLamp(key);
@@ -71,7 +68,7 @@ namespace TransportX.Domains.RoadVehicles.Scripting.Commands.Lighting
         public TCommand AddEmissiveLamp(string key, TransformedModel model, string materialName, Vector3 colorLinear, double timeConstant)
         {
             EmissiveTargetCommand target = Parent.EmissiveTargets.AddAdditive($"SingleLamp_{key}_{Guid.NewGuid()}", model, materialName);
-            return AddEmissiveLamp(key, target.Target, colorLinear, 1, timeConstant);
+            return AddEmissiveLamp(key, target.Target, new ColorRgb(colorLinear), 1, timeConstant);
         }
 
         public TCommand AddEmissiveLamp(string key, TransformedModel model, string materialName, double rLinear, double gLinear, double bLinear, double timeConstant)
@@ -87,19 +84,15 @@ namespace TransportX.Domains.RoadVehicles.Scripting.Commands.Lighting
                 : CreateEmptyLamp(key);
         }
 
-        private Vector3 ParseColor(string colorText)
+        private ColorRgb ParseColor(string colorText)
         {
-            Color color = Color.White;
-            try
-            {
-                color = ColorTranslator.FromHtml(colorText);
-            }
-            catch
+            if (!ColorRgb.TryParse(colorText, out ColorRgb color))
             {
                 ScriptError error = new(ErrorLevel.Error, $"カラーコード '{colorText}' は無効です。");
                 Parent.Avatar.ErrorCollector.Report(error);
+                color = ColorRgb.White;
             }
-            return color.ToVector3().ToLinear();
+            return color;
         }
     }
 }

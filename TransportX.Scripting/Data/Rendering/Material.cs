@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.Globalization;
 using System.Linq;
 using System.Text;
@@ -16,10 +15,10 @@ namespace TransportX.Scripting.Data.Rendering
     {
         public XmlValue<string> Name = new(null!);
 
-        public XmlValue<Color> BaseColor = new(Color.White);
+        public XmlValue<ColorRgba> BaseColor = new(ColorRgba.White);
         public XmlValue<float> Metallic = new(0);
         public XmlValue<float> Roughness = new(1);
-        public XmlValue<Color> Emissive = new(Color.Black);
+        public XmlValue<ColorRgb> Emissive = new(ColorRgb.Black);
         public XmlValue<float> EmissiveStrength = new(0);
 
         public TextureSlot BaseColorTexture = TextureSlot.Empty;
@@ -45,10 +44,10 @@ namespace TransportX.Scripting.Data.Rendering
         {
             context.ReadAttribute<string>(nameof(Name), "材質名", true);
 
-            context.ReadAttribute<string, Color>(nameof(BaseColor), ColorTranslator.FromHtml, "基本色");
+            context.ReadAttribute<string, ColorRgba>(nameof(BaseColor), ColorRgba.Parse, "基本色");
             context.ReadAttribute<float>(nameof(Metallic), "金属感");
             context.ReadAttribute<float>(nameof(Roughness), "粗さ");
-            context.ReadAttribute<string, Color>(nameof(Emissive), ColorTranslator.FromHtml, "発光");
+            context.ReadAttribute<string, ColorRgb>(nameof(Emissive), ColorRgb.Parse, "発光");
             context.ReadAttribute<float>(nameof(EmissiveStrength), "発光強度");
 
             context.AddSerializedElement<TextureSlot>(nameof(BaseColorTexture), "基本色テクスチャ");
@@ -63,10 +62,10 @@ namespace TransportX.Scripting.Data.Rendering
         {
             writer.WriteAttributeString(nameof(Name), Name.Value);
 
-            writer.WriteAttributeString(nameof(BaseColor), ColorTranslator.ToHtml(BaseColor.Value));
+            writer.WriteAttributeString(nameof(BaseColor), BaseColor.Value.ToHexString());
             writer.WriteAttributeString(nameof(Metallic), Metallic.Value.ToString(CultureInfo.InvariantCulture));
             writer.WriteAttributeString(nameof(Roughness), Roughness.Value.ToString(CultureInfo.InvariantCulture));
-            writer.WriteAttributeString(nameof(Emissive), ColorTranslator.ToHtml(Emissive.Value));
+            writer.WriteAttributeString(nameof(Emissive), Emissive.Value.ToHexString());
             writer.WriteAttributeString(nameof(EmissiveStrength), EmissiveStrength.Value.ToString(CultureInfo.InvariantCulture));
 
             if (BaseColorTexture != TextureSlot.Empty) WriteSerializedElement(writer, nameof(BaseColorTexture), BaseColorTexture);

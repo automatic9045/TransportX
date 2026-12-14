@@ -11,10 +11,10 @@ namespace TransportX.Rendering.Importing
     {
         public required readonly string Name { get; init; }
 
-        public required readonly Vector4 BaseColor { get; init; }
+        public required readonly ColorRgba BaseColor { get; init; }
         public required readonly float Metallic { get; init; }
         public required readonly float Roughness { get; init; }
-        public required readonly Vector3 Emissive { get; init; }
+        public required readonly ColorRgb Emissive { get; init; }
 
         public required readonly TextureReference? BaseColorTexture { get; init; }
         public required readonly TextureReference? NormalTexture { get; init; }

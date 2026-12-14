@@ -24,7 +24,7 @@ namespace TransportX.Extensions.Traffic
         public float DistanceToTarget => CurrentSensor.DistanceToTarget;
         public float StopMargin => CurrentSensor.StopMargin;
 
-        Vector4 IDebugDrawable.DebugColor
+        ColorRgba IDebugDrawable.DebugColor
         {
             get => CurrentSensor.DebugColor;
             set => CurrentSensor.DebugColor = value;

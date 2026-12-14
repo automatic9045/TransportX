@@ -138,7 +138,7 @@ namespace TransportX.Rendering.Pipelines
             {
                 Position = position,
                 Range = light.Range,
-                Color = light.Color * light.Intensity * 0.001f,
+                Color = light.Color.Linear * (light.Intensity * 0.001f),
                 Type = LightData.TypePoint,
             };
 

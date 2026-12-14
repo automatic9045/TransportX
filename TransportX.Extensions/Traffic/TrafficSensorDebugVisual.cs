@@ -19,7 +19,7 @@ namespace TransportX.Extensions.Traffic
         public ITrafficEntity? Target { get; set; } = null;
         public bool IsTargetOncoming { get; set; } = false;
 
-        public Vector4 DebugColor { get; set; } = Vector4.One;
+        public ColorRgba DebugColor { get; set; } = ColorRgba.White;
         public string? DebugName
         {
             get => field;

@@ -7,9 +7,6 @@ using System.Threading.Tasks;
 
 using TransportX.Data;
 using TransportX.Environment;
-using TransportX.Rendering;
-
-using TransportX.Extensions.Utilities;
 
 namespace TransportX.Scripting.Worlds.Commands
 {
@@ -43,7 +40,7 @@ namespace TransportX.Scripting.Worlds.Commands
                     Intensity = data.Bloom.Intensity.Value,
                     Scatter = data.Bloom.Scatter.Value,
                     SoftKnee = data.Bloom.SoftKnee.Value,
-                    Tint = data.Bloom.Tint.Value.ToVector3().ToLinear(),
+                    Tint = data.Bloom.Tint.Value,
                 },
                 ToneMap = new ToneMapProfile()
                 {

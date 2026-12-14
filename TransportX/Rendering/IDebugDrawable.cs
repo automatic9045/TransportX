@@ -9,6 +9,6 @@ namespace TransportX.Rendering
 {
     public interface IDebugDrawable : IDrawable, IDisposable
     {
-        Vector4 DebugColor { get; set; }
+        ColorRgba DebugColor { get; set; }
     }
 }

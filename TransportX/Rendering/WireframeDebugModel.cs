@@ -28,16 +28,15 @@ namespace TransportX.Rendering
             }
         } = null;
 
-        public virtual Vector4 Color
+        public virtual ColorRgba Color
         {
             get => field;
             set
             {
                 field = value;
-                Vector4 linearColor = field.ToLinear();
-                foreach (IMesh mesh in Meshes) mesh.Material.BaseColor = linearColor;
+                foreach (IMesh mesh in Meshes) mesh.Material.BaseColor = field;
             }
-        } = Vector4.One;
+        } = ColorRgba.White;
 
         public WireframeDebugModel(IReadOnlyList<IMesh> meshes)
         {

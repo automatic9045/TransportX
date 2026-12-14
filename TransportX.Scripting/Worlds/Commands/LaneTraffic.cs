@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.Linq;
 using System.Numerics;
 using System.Text;
@@ -8,8 +7,6 @@ using System.Threading.Tasks;
 
 using TransportX.Diagnostics;
 using TransportX.Network;
-
-using TransportX.Extensions.Utilities;
 
 using TransportX.Scripting.Collections;
 
@@ -25,7 +22,7 @@ namespace TransportX.Scripting.Worlds.Commands
         private readonly ScriptDictionary<string, LaneTrafficGroup> GroupsKey;
         public IReadOnlyScriptDictionary<string, LaneTrafficGroup> Groups => GroupsKey;
 
-        private readonly Dictionary<LaneTrafficGroup, Vector4> GroupColors = [];
+        private readonly Dictionary<LaneTrafficGroup, ColorRgba> GroupColors = [];
 
         internal LaneTraffic(ScriptWorld world)
         {
@@ -53,19 +50,15 @@ namespace TransportX.Scripting.Worlds.Commands
 
         public LaneTrafficGroup AddGroup(string key, LaneTrafficGroup group, string debugColor)
         {
-            Color color = Color.White;
-            try
-            {
-                color = ColorTranslator.FromHtml(debugColor);
-            }
-            catch
+            if (!ColorRgba.TryParse(debugColor, out ColorRgba color))
             {
                 ScriptError error = new(ErrorLevel.Error, $"カラーコード '{debugColor}' は無効です。");
                 World.ErrorCollector.Report(error);
+                color = ColorRgba.White;
             }
 
             GroupsKey.Add(key, group);
-            GroupColors.Add(group, color.ToVector4());
+            GroupColors.Add(group, color);
             return group;
         }
 
@@ -81,9 +74,9 @@ namespace TransportX.Scripting.Worlds.Commands
             return AddGroup(key, group, debugColor);
         }
 
-        public Vector4 GetGroupColor(LaneTrafficGroup group)
+        public ColorRgba GetGroupColor(LaneTrafficGroup group)
         {
-            return GroupColors.TryGetValue(group, out Vector4 color) ? color : Vector4.One;
+            return GroupColors.TryGetValue(group, out ColorRgba color) ? color : ColorRgba.White;
         }
     }
 }

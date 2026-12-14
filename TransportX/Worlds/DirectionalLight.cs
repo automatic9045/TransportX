@@ -11,13 +11,13 @@ namespace TransportX.Worlds
     {
         public static readonly DirectionalLight Default = new()
         {
-            Color = Vector3.One,
+            Color = ColorRgb.White,
             Direction = -Vector3.UnitY,
             Intensity = 1,
         };
 
 
-        public required readonly Vector3 Color { get; init; }
+        public required readonly ColorRgb Color { get; init; }
         public required readonly Vector3 Direction { get; init; }
         public required readonly float Intensity { get; init; }
 

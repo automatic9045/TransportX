@@ -41,7 +41,7 @@ namespace TransportX.Network
 
         public abstract float Length { get; }
 
-        public Vector4 DebugColor { get; set; } = Vector4.One;
+        public ColorRgba DebugColor { get; set; } = ColorRgba.White;
         public string? DebugName
         {
             get;
@@ -236,9 +236,8 @@ namespace TransportX.Network
                 DebugModel = new LanePathDebugModel(spineMesh, wingMesh);
             }
 
-            Vector4 linearDebugColor = DebugColor.ToLinear();
-            DebugSpineMaterial!.BaseColor = linearDebugColor;
-            DebugWingMaterial?.BaseColor = new Vector4(linearDebugColor.AsVector3(), DebugColor.W * 0.25f);
+            DebugSpineMaterial!.BaseColor = DebugColor;
+            DebugWingMaterial?.BaseColor = new ColorRgba(DebugColor.Color, DebugColor.Alpha * 0.25f);
 
             Matrix4x4 world = (Owner.WorldPose.Pose * context.ChunkOffset.Pose).ToMatrix4x4();
             context.DrawModel(DebugModel, world);

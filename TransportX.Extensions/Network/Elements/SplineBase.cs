@@ -16,7 +16,8 @@ namespace TransportX.Extensions.Network.Elements
 {
     public abstract class SplineBase : NetworkEdge, IPoseCurve
     {
-        private static readonly IReadOnlyList<Vector4> DebugColors = [new(0, 0, 1, 1), new(0, 0.75f, 1, 1), new(0, 0.375f, 1, 1), new(0, 0, 0.625f, 1)];
+        private static readonly IReadOnlyList<ColorRgba> DebugColors =
+            [ColorRgba.FromSrgb(0, 0, 1), ColorRgba.FromSrgb(0, 0.75f, 1), ColorRgba.FromSrgb(0, 0.375f, 1), ColorRgba.FromSrgb(0, 0, 0.625f)];
         private static int DebugColorIndex = 0;
 
 

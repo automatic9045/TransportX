@@ -7,5 +7,5 @@ using System.Threading.Tasks;
 
 namespace TransportX.Domains.RoadVehicles.Lighting
 {
-    public readonly record struct EmissiveSample(Vector3 Emissive, float ActiveRatio);
+    public readonly record struct EmissiveSample(ColorRgb Emissive, float ActiveRatio);
 }

@@ -17,10 +17,10 @@ namespace TransportX.Rendering
 
             material.Metallic = 0;
             material.Roughness = 1;
-            material.BaseColor = Vector4.UnitW;
+            material.BaseColor = ColorRgba.Black;
             material.BaseColorTexture = TextureSlot.Empty;
 
-            material.Emissive = Vector3.One * 1000;
+            material.Emissive = ColorRgb.White * 1000;
             material.EmissiveTexture = new TextureSlot(texture, TextureSampleMode.Texture);
 
             return material;

@@ -15,7 +15,7 @@ namespace TransportX.Environment
             Intensity = 0.2f,
             Scatter = 1,
             SoftKnee = 0.5f,
-            Tint = Vector3.One,
+            Tint = ColorRgb.White,
         };
 
 
@@ -42,7 +42,7 @@ namespace TransportX.Environment
         /// <summary>
         /// ブルームとしてあふれ出た光に適用する色 (カラーティント) を取得・設定します。
         /// </summary>
-        public required Vector3 Tint { get; init; }
+        public required ColorRgb Tint { get; init; }
 
         public BloomProfile()
         {

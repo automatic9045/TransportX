@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.Globalization;
 using System.Linq;
 using System.Text;
@@ -20,7 +19,7 @@ namespace TransportX.Scripting.Data.Rendering
         public XmlValue<float> NormalY = new(1);
 
         public XmlValue<float> U = new(0);
-        public XmlValue<Color> Color = new(System.Drawing.Color.White);
+        public XmlValue<ColorRgba> Color = new(ColorRgba.White);
 
         protected override void ReadXml(ReadContext context)
         {
@@ -33,7 +32,7 @@ namespace TransportX.Scripting.Data.Rendering
             context.ReadAttribute<float>(nameof(NormalY), "法線 Y");
 
             context.ReadAttribute<float>(nameof(U), "テクスチャ U 座標");
-            context.ReadAttribute<string, Color>(nameof(Color), ColorTranslator.FromHtml, "頂点カラー");
+            context.ReadAttribute<string, ColorRgba>(nameof(Color), ColorRgba.Parse, "頂点カラー");
         }
 
         public override void WriteXml(XmlWriter writer)
@@ -44,7 +43,7 @@ namespace TransportX.Scripting.Data.Rendering
             writer.WriteAttributeString(nameof(NormalX), NormalX.Value.ToString(CultureInfo.InvariantCulture));
             writer.WriteAttributeString(nameof(NormalY), NormalY.Value.ToString(CultureInfo.InvariantCulture));
             writer.WriteAttributeString(nameof(U), U.Value.ToString(CultureInfo.InvariantCulture));
-            writer.WriteAttributeString(nameof(Color), ColorTranslator.ToHtml(Color.Value));
+            writer.WriteAttributeString(nameof(Color), Color.Value.ToHexString());
         }
     }
 }

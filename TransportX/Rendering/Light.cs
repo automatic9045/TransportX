@@ -10,7 +10,7 @@ namespace TransportX.Rendering
     public abstract class Light
     {
         public virtual Vector3 Position { get; set; } = Vector3.Zero;
-        public Vector3 Color { get; set; } = Vector3.One;
+        public ColorRgb Color { get; set; } = ColorRgb.White;
         public float Intensity
         {
             get;

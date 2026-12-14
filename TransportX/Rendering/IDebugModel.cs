@@ -9,6 +9,6 @@ namespace TransportX.Rendering
 {
     public interface IDebugModel : IModel, IInstancedDrawable
     {
-        Vector4 Color { get; set; }
+        ColorRgba Color { get; set; }
     }
 }

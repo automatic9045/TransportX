@@ -15,7 +15,7 @@ namespace TransportX.Domains.RoadVehicles.Lighting
         internal static EmissiveTarget Empty() => new(Material.Default(), IEmissiveBlender.Additive);
 
 
-        private readonly Vector3 BaseEmissive;
+        private readonly ColorRgb BaseEmissive;
         private readonly List<EmissiveSample> Samples = [];
 
         public Material Material { get; }
@@ -29,10 +29,10 @@ namespace TransportX.Domains.RoadVehicles.Lighting
             BaseEmissive = material.Emissive;
         }
 
-        public ILamp CreateLamp(Vector3 activeEmissive, float timeConstant)
+        public ILamp CreateLamp(ColorRgb activeEmissive, float timeConstant)
         {
             int index = Samples.Count;
-            Samples.Add(new EmissiveSample(Vector3.Zero, 0));
+            Samples.Add(new EmissiveSample(ColorRgb.Black, 0));
             return new ChannelLamp(this, index, activeEmissive, timeConstant);
         }
 
@@ -47,12 +47,12 @@ namespace TransportX.Domains.RoadVehicles.Lighting
         {
             private readonly EmissiveTarget Owner;
             private readonly int Index;
-            private readonly Vector3 ActiveEmissive;
+            private readonly ColorRgb ActiveEmissive;
             private readonly float TimeConstantInv;
 
             private float ActiveRatio = 0;
 
-            public ChannelLamp(EmissiveTarget owner, int index, Vector3 activeEmissive, float timeConstant)
+            public ChannelLamp(EmissiveTarget owner, int index, ColorRgb activeEmissive, float timeConstant)
             {
                 Owner = owner;
                 Index = index;
@@ -76,7 +76,7 @@ namespace TransportX.Domains.RoadVehicles.Lighting
                 if (ActiveRatio == 0) return;
 
                 ActiveRatio = 0;
-                Owner.UpdateSample(Index, new EmissiveSample(Vector3.Zero, 0));
+                Owner.UpdateSample(Index, new EmissiveSample(ColorRgb.Black, 0));
             }
         }
     }

@@ -15,7 +15,6 @@ using TransportX.Physics;
 using TransportX.Rendering;
 using TransportX.Rendering.Backend.SDL;
 using TransportX.Rendering.Procedural;
-using TransportX.Extensions.Utilities;
 using TransportX.Scripting.Collections;
 using TransportX.Scripting.Commands;
 
@@ -191,10 +190,10 @@ namespace TransportX.Scripting.Worlds.Commands
                 Material material = new()
                 {
                     Name = materialData.Name.Value,
-                    BaseColor = materialData.BaseColor.Value.ToVector4().ToLinear(),
+                    BaseColor = materialData.BaseColor.Value,
                     Metallic = materialData.Metallic.Value,
                     Roughness = materialData.Roughness.Value,
-                    Emissive = materialData.Emissive.Value.ToVector3().ToLinear() * materialData.EmissiveStrength.Value,
+                    Emissive = materialData.Emissive.Value * materialData.EmissiveStrength.Value,
                     BaseColorTexture = LoadTextureSlot(materialData.BaseColorTexture, false),
                     NormalTexture = LoadTextureSlot(materialData.NormalTexture, true),
                     ORMTexture = ormTexture,
@@ -266,11 +265,9 @@ namespace TransportX.Scripting.Worlds.Commands
                     Vector2 rawNormal = new(vertexDef.NormalX.Value, vertexDef.NormalY.Value);
                     Vector2 normal = 1e-6f < rawNormal.LengthSquared() ? Vector2.Normalize(rawNormal) : Vector2.UnitY;
                     float u = vertexDef.U.Value;
-                    Vector4 color = vertexDef.Color.Value.ToVector4().ToLinear();
-
                     CrossSectionVertex vertex = new(position, normal, u)
                     {
-                        Color = color,
+                        Color = vertexDef.Color.Value,
                     };
                     surfaceVertices.Add(vertex);
                 }

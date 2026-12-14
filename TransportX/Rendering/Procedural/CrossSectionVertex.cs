@@ -13,7 +13,7 @@ namespace TransportX.Rendering.Procedural
         public required Vector2 Position { get; init; }
         public required Vector2 Normal { get; init; }
         public required float U { get; init; }
-        public Vector4 Color { get; init; } = Vector4.One;
+        public ColorRgba Color { get; init; } = ColorRgba.White;
 
         [SetsRequiredMembers]
         public CrossSectionVertex(Vector2 position, Vector2 normal, float u)

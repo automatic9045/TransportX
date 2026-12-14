@@ -78,8 +78,8 @@ namespace TransportX.Rendering
             {
                 MaterialConstants materialConstants = new()
                 {
-                    BaseColor = renderMaterial.BaseColor,
-                    Emissive = renderMaterial.Emissive * 0.001f,
+                    BaseColor = renderMaterial.BaseColor.Linear,
+                    Emissive = renderMaterial.Emissive.Linear * 0.001f,
                     Roughness = renderMaterial.Roughness,
                     Metallic = renderMaterial.Metallic,
                     BaseTextureMode = (uint)renderMaterial.BaseColorTexture.Mode,

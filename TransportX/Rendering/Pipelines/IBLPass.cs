@@ -298,7 +298,7 @@ namespace TransportX.Rendering.Pipelines
                 {
                     ViewProjection = Matrix4x4.Transpose(view * projection),
                     CameraPosition = cameraPosition,
-                    LightColor = world.DirectionalLight.Color,
+                    LightColor = world.DirectionalLight.Color.Linear,
                     IBLIntensity = 0,
                     LightDirection = world.DirectionalLight.Direction,
                     LightIntensity = world.DirectionalLight.Intensity * 0.001f,

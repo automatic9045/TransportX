@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.Linq;
 using System.Numerics;
 using System.Text;
@@ -8,15 +7,13 @@ using System.Threading.Tasks;
 
 using TransportX.Diagnostics;
 
-using TransportX.Extensions.Utilities;
-
 namespace TransportX.Scripting.Worlds.Commands
 {
     public class DirectionalLight
     {
         private readonly ScriptWorld World;
 
-        public Vector3 Color => World.DirectionalLight.Color;
+        public ColorRgb Color => World.DirectionalLight.Color;
         public Vector3 Direction => World.DirectionalLight.Direction;
         public float Intensity => World.DirectionalLight.Intensity;
 
@@ -25,28 +22,24 @@ namespace TransportX.Scripting.Worlds.Commands
             World = world;
         }
 
-        public void SetColor(Vector3 value)
+        public void SetColor(ColorRgb value)
         {
             World.DirectionalLight = World.DirectionalLight with
             {
-                Color = value.ToLinear(),
+                Color = value,
             };
         }
 
         public void SetColor(string colorText)
         {
-            Color color = System.Drawing.Color.White;
-            try
-            {
-                color = ColorTranslator.FromHtml(colorText);
-            }
-            catch
+            if (!ColorRgb.TryParse(colorText, out ColorRgb color))
             {
                 ScriptError error = new(ErrorLevel.Error, $"カラーコード '{colorText}' は無効です。");
                 World.ErrorCollector.Report(error);
+                color = ColorRgb.White;
             }
 
-            SetColor(color.ToVector3());
+            SetColor(color);
         }
 
         public void SetDirection(Vector3 value)

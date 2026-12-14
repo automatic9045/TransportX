@@ -14,14 +14,14 @@ namespace TransportX.Domains.RoadVehicles.Lighting
         public static readonly IEmissiveBlender PriorityOverride = new PriorityOverrideBlender();
 
 
-        Vector3 Blend(Vector3 baseEmissive, ReadOnlySpan<EmissiveSample> channels);
+        ColorRgb Blend(ColorRgb baseEmissive, ReadOnlySpan<EmissiveSample> channels);
 
 
         private sealed class AdditiveBlender : IEmissiveBlender
         {
-            public Vector3 Blend(Vector3 baseEmissive, ReadOnlySpan<EmissiveSample> channels)
+            public ColorRgb Blend(ColorRgb baseEmissive, ReadOnlySpan<EmissiveSample> channels)
             {
-                Vector3 total = baseEmissive;
+                ColorRgb total = baseEmissive;
                 for (int i = 0; i < channels.Length; i++)
                 {
                     total += channels[i].Emissive;
@@ -32,22 +32,22 @@ namespace TransportX.Domains.RoadVehicles.Lighting
 
         private sealed class MaxBlender : IEmissiveBlender
         {
-            public Vector3 Blend(Vector3 baseEmissive, ReadOnlySpan<EmissiveSample> channels)
+            public ColorRgb Blend(ColorRgb baseEmissive, ReadOnlySpan<EmissiveSample> channels)
             {
                 Vector3 max = Vector3.Zero;
                 for (int i = 0; i < channels.Length; i++)
                 {
-                    max = Vector3.Max(max, channels[i].Emissive);
+                    max = Vector3.Max(max, channels[i].Emissive.Linear);
                 }
-                return baseEmissive + max;
+                return baseEmissive + new ColorRgb(max);
             }
         }
 
         private sealed class PriorityOverrideBlender : IEmissiveBlender
         {
-            public Vector3 Blend(Vector3 baseEmissive, ReadOnlySpan<EmissiveSample> channels)
+            public ColorRgb Blend(ColorRgb baseEmissive, ReadOnlySpan<EmissiveSample> channels)
             {
-                Vector3 result = Vector3.Zero;
+                ColorRgb result = ColorRgb.Black;
                 for (int i = 0; i < channels.Length; i++)
                 {
                     EmissiveSample state = channels[i];

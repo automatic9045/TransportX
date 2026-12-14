@@ -93,11 +93,11 @@ namespace TransportX.Avatars
         public IComponentCollection<IComponent> Components { get; } = new ComponentCollection<IComponent>();
         public ComponentEngine ComponentEngine { get; } = new();
 
-        protected Vector4 DebugColor
+        protected ColorRgba DebugColor
         {
             get;
             set => field = DebugModel.Color = value;
-        } = Colors.Red;
+        } = ColorRgba.FromSrgb(1, 0, 0);
 
         public AvatarBase(PluginLoadContext context, AvatarBuilder builder) : base(builder.World.PhysicsHost)
         {

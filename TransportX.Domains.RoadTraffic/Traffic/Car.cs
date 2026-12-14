@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -55,19 +54,19 @@ namespace TransportX.Domains.RoadTraffic.Traffic
 
             NetworkTrafficSensor networkSensor = new(LaneTracker, PoseSolver)
             {
-                DebugColor = new Vector4(0, 1, 1, 1),
+                DebugColor = ColorRgba.FromSrgb(0, 1, 1),
             };
             SpatialTrafficSensor spatialSensor = new(LaneTracker, PoseSolver, registry, obstacle => obstacle == networkSensor.Target || obstacle == this)
             {
-                DebugColor = new Vector4(1, 0, 1, 1),
+                DebugColor = ColorRgba.FromSrgb(1, 0, 1),
             };
             SignalSensor signalSensor = new(LaneTracker, PoseSolver)
             {
-                DebugColor = new Vector4(1, 1, 0, 1),
+                DebugColor = ColorRgba.FromSrgb(1, 1, 0),
             };
             PriorityTrafficSensor prioritySensor = new(LaneTracker, PoseSolver)
             {
-                DebugColor = new Vector4(1, 1, 0, 1),
+                DebugColor = ColorRgba.FromSrgb(1, 1, 0),
             };
             Sensor = new CompositeTrafficSensor([networkSensor, spatialSensor, signalSensor, prioritySensor]);
 

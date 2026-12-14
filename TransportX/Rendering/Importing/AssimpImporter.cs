@@ -77,15 +77,15 @@ namespace TransportX.Rendering.Importing
                         }
                     }
 
-                    Vector4[]? colors = null;
+                    ColorRgba[]? colors = null;
                     if (assimpMesh.HasVertexColors(0))
                     {
                         List<Vector4> channel = assimpMesh.VertexColorChannels[0];
 
-                        colors = new Vector4[channel.Count];
+                        colors = new ColorRgba[channel.Count];
                         for (int j = 0; j < colors.Length; j++)
                         {
-                            colors[j] = channel[j].ToLinear();
+                            colors[j] = ColorRgba.FromSrgb(channel[j]);
                         }
                     }
 
@@ -172,7 +172,7 @@ namespace TransportX.Rendering.Importing
                             roughness = 1;
                             if (assimpMaterial.HasColorSpecular && assimpMaterial.HasShininess && 0 < assimpMaterial.Shininess)
                             {
-                                Vector4 specularLinear = assimpMaterial.ColorSpecular.ToLinear();
+                                Vector3 specularLinear = ColorRgb.FromSrgb(assimpMaterial.ColorSpecular.AsVector3()).Linear;
                                 float specularStrength = assimpMaterial.HasShininessStrength ? assimpMaterial.ShininessStrength : 1;
                                 float specularIntensity = float.Max(specularLinear.X, float.Max(specularLinear.Y, specularLinear.Z)) * specularStrength;
 
@@ -206,10 +206,10 @@ namespace TransportX.Rendering.Importing
                         {
                             Name = assimpMaterial.Name,
 
-                            BaseColor = baseColor.ToLinear(),
+                            BaseColor = ColorRgba.FromSrgb(baseColor),
                             Metallic = metallic,
                             Roughness = roughness,
-                            Emissive = emissive.ToLinear().AsVector3(),
+                            Emissive = ColorRgb.FromSrgb(emissive.AsVector3()),
 
                             BaseColorTexture = baseColorTexture,
                             NormalTexture = normalTexture,
@@ -225,10 +225,10 @@ namespace TransportX.Rendering.Importing
                         {
                             Name = assimpMaterial.Name,
 
-                            BaseColor = Vector4.Zero,
+                            BaseColor = ColorRgba.Transparent,
                             Metallic = 0,
                             Roughness = 0,
-                            Emissive = Vector3.Zero,
+                            Emissive = ColorRgb.Black,
 
                             BaseColorTexture = null,
                             NormalTexture = null,

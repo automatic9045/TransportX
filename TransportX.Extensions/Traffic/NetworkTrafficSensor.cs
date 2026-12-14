@@ -23,7 +23,7 @@ namespace TransportX.Extensions.Traffic
         public float DistanceToTarget { get; private set; } = 0;
         public float StopMargin { get; init; } = 2;
 
-        public Vector4 DebugColor
+        public ColorRgba DebugColor
         {
             get => DebugVisual.DebugColor;
             set => DebugVisual.DebugColor = value;

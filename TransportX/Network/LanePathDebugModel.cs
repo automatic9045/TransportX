@@ -14,17 +14,16 @@ namespace TransportX.Network
         protected readonly Mesh SpineMesh;
         protected readonly Mesh? WingMesh;
 
-        public override Vector4 Color
+        public override ColorRgba Color
         {
             get => field;
             set
             {
                 field = value;
-                Vector4 linearColor = field.ToLinear();
-                SpineMesh.Material.BaseColor = linearColor;
-                if (WingMesh is not null) WingMesh.Material.BaseColor = new Vector4(linearColor.AsVector3(), value.W * 0.3f);
+                SpineMesh.Material.BaseColor = field;
+                if (WingMesh is not null) WingMesh.Material.BaseColor = new ColorRgba(field.Color, field.Alpha * 0.3f);
             }
-        } = Vector4.One;
+        } = ColorRgba.White;
 
         public LanePathDebugModel(Mesh spineMesh, Mesh? wingMesh)
             : base(wingMesh is null ? [spineMesh] : [spineMesh, wingMesh])

@@ -70,7 +70,7 @@ namespace TransportX.Rendering.Procedural
                         Vector3 worldTangent = Vector3.Normalize(Vector3.Cross(worldNormal, forward));
                         Vector2 uv = new(crossSectionVertex.U, v);
 
-                        vertices[vertexWriteIndex++] = new Vertex(worldPosition, worldNormal, worldTangent, crossSectionVertex.Color, uv);
+                        vertices[vertexWriteIndex++] = new Vertex(worldPosition, worldNormal, worldTangent, crossSectionVertex.Color.Linear, uv);
                     }
                 }
 

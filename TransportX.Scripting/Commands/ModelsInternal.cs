@@ -93,7 +93,7 @@ namespace TransportX.Scripting.Commands
                         if (model.Collider is not null)
                         {
                             model.Collider.CreateDebugModel(GraphicsHost);
-                            model.Collider.DebugModel.Color = new Vector4(1, 0, 0, 1);
+                            model.Collider.DebugModel.Color = ColorRgba.FromSrgb(1, 0, 0);
                         }
 
                         models.Add(modelKey, model);

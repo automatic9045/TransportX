@@ -312,15 +312,20 @@ namespace TransportX.Rendering.Importing
                     }
 
 
-                    Vector4[] colors;
+                    ColorRgba[] colors;
                     if (isForVisual && primitive.VertexAccessors.TryGetValue("COLOR_0", out Accessor? colorAccessor))
                     {
-                        colors = colorAccessor.AsVector4Array().ToArray();
+                        IAccessorArray<Vector4> rawColors = colorAccessor.AsVector4Array();
+                        colors = new ColorRgba[rawColors.Count];
+                        for (int i = 0; i < colors.Length; i++)
+                        {
+                            colors[i] = new ColorRgba(rawColors[i]);
+                        }
                     }
                     else
                     {
-                        colors = new Vector4[vertices.Length];
-                        Array.Fill(colors, Vector4.One);
+                        colors = new ColorRgba[vertices.Length];
+                        Array.Fill(colors, ColorRgba.White);
                     }
 
 
@@ -407,10 +412,10 @@ namespace TransportX.Rendering.Importing
                         {
                             Name = gltfMaterial.Name,
 
-                            BaseColor = baseColor,
+                            BaseColor = new ColorRgba(baseColor),
                             Roughness = roughness,
                             Metallic = metallic,
-                            Emissive = emissive,
+                            Emissive = new ColorRgb(emissive),
 
                             BaseColorTexture = baseColorTexture,
                             NormalTexture = normalTexture,
@@ -426,10 +431,10 @@ namespace TransportX.Rendering.Importing
                         {
                             Name = gltfMaterial.Name,
 
-                            BaseColor = Vector4.Zero,
+                            BaseColor = ColorRgba.Transparent,
                             Metallic = 0,
                             Roughness = 0,
-                            Emissive = Vector3.Zero,
+                            Emissive = ColorRgb.Black,
 
                             BaseColorTexture = null,
                             NormalTexture = null,

@@ -35,11 +35,11 @@ namespace TransportX.Extensions.Traffic
         public float S => LaneTracker.S;
         public float SVelocity => LaneTracker.SVelocity;
 
-        protected Vector4 DebugColor
+        protected ColorRgba DebugColor
         {
             get => field;
             set => DebugModel?.Color = field = value;
-        } = new Vector4(0, 0, 1, 1);
+        } = ColorRgba.FromSrgb(0, 0, 1);
 
         protected AgentBase(IPhysicsHost physicsHost) : base(physicsHost)
         {

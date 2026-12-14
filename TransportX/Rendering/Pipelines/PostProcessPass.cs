@@ -376,7 +376,7 @@ namespace TransportX.Rendering.Pipelines
                 BloomIntensity = environment.Bloom.Intensity,
                 BloomScatter = environment.Bloom.Scatter,
                 BloomSoftKnee = environment.Bloom.SoftKnee,
-                BloomTint = environment.Bloom.Tint,
+                BloomTint = environment.Bloom.Tint.Linear,
                 Exposure = Exposure,
                 ToneMapA = a,
                 ToneMapD = a * d,
