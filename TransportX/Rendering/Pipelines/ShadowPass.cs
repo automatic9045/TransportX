@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -19,6 +20,7 @@ namespace TransportX.Rendering.Pipelines
     public class ShadowPass : IRenderPass
     {
         private const int CascadeCount = 3;
+        private const float MinShadowTexels = 3;
         private static readonly IReadOnlyList<float> CascadeRadii = [20, 70, 250];
 
         private const uint ShadowVertexConstantSlot = 0;
@@ -218,7 +220,8 @@ namespace TransportX.Rendering.Pipelines
             {
                 ShadowCascade cascade = Cascades[i];
                 ViewContext shadowViewContext = ShadowCamera.CreateViewContext(cascade.LightView, cascade.LightProjection);
-                FrustumCullingVolume culler = new(new BoundingFrustum(cascade.LightViewProjection));
+                float minExtent = cascade.Radius * 2 / resolution * MinShadowTexels;
+                ShadowCullingVolume culler = new(new BoundingFrustum(cascade.LightViewProjection), minExtent);
 
                 RenderQueue queue = RenderQueues[i];
                 queue.SubmitChunks(device, shadowViewContext, culler, chunks, RenderLayer.Normal, RenderPassPurpose.ShadowDepth, Options.DrawChunkCount);
@@ -321,6 +324,33 @@ namespace TransportX.Rendering.Pipelines
                 MapTexture = ShadowMap.Texture,
                 ComparisonSampler = ComparisonSampler,
             };
+        }
+
+
+        private readonly struct ShadowCullingVolume : ICullingVolume
+        {
+            private readonly BoundingFrustum Frustum;
+            private readonly float MinExtentSquared;
+
+            public ShadowCullingVolume(BoundingFrustum frustum, float minExtent)
+            {
+                Frustum = frustum;
+                MinExtentSquared = minExtent * minExtent;
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public ContainmentType Contains(in BoundingBox box)
+            {
+                if (Vector3.DistanceSquared(box.Min, box.Max) < MinExtentSquared) return ContainmentType.Disjoint;
+                return Frustum.Contains(box);
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public bool Intersects(in BoundingBox box)
+            {
+                if (Vector3.DistanceSquared(box.Min, box.Max) < MinExtentSquared) return false;
+                return Frustum.Intersects(box);
+            }
         }
     }
 }
