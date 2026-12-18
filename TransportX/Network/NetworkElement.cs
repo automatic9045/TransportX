@@ -45,13 +45,7 @@ namespace TransportX.Network
         {
             foreach (TransformedModel model in Models)
             {
-                Matrix4x4 world = (model.Pose * context.ChunkOffset.Pose).ToMatrix4x4();
-                BoundingBox worldBox = BoundingBox.Transform(model.Resource.Model.BoundingBox, world);
-
-                if (culler.Intersects(worldBox))
-                {
-                    model.Draw(context);
-                }
+                model.Draw(context, culler);
             }
 
             if (context.Layer == RenderLayer.Network)

@@ -5,6 +5,8 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
+using Vortice.Mathematics;
+
 using TransportX.Physics;
 using TransportX.Rendering;
 
@@ -95,6 +97,28 @@ namespace TransportX.Spatial
                     if (Collider.DebugModel is null) return;
 
                     Matrix4x4 world = ColliderRawPose.ToMatrix4x4();
+                    context.DrawModel(Collider.DebugModel, world);
+                    break;
+                }
+            }
+        }
+
+        public override void Draw<TCuller>(in TransformedDrawContext context, in TCuller culler)
+        {
+            switch (context.Layer)
+            {
+                case RenderLayer.Normal:
+                    base.Draw(context, culler);
+                    break;
+
+                case RenderLayer.Colliders:
+                {
+                    if (Collider.DebugModel is null) return;
+
+                    Matrix4x4 world = ColliderRawPose.ToMatrix4x4();
+                    BoundingBox worldBox = BoundingBox.Transform(Collider.DebugModel.BoundingBox, world);
+                    if (!culler.Intersects(worldBox)) return;
+
                     context.DrawModel(Collider.DebugModel, world);
                     break;
                 }

@@ -5,6 +5,8 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
+using Vortice.Mathematics;
+
 using TransportX.Rendering;
 
 namespace TransportX.Spatial
@@ -50,7 +52,23 @@ namespace TransportX.Spatial
             if (context.Layer != RenderLayer.Normal) return;
 
             Matrix4x4 world = (Pose * context.ChunkOffset.Pose).ToMatrix4x4();
+            DrawNormal(context, world);
+        }
 
+        public virtual void Draw<TCuller>(in TransformedDrawContext context, in TCuller culler) where TCuller : struct, ICullingVolume
+        {
+            if (!IsVisible) return;
+            if (context.Layer != RenderLayer.Normal) return;
+
+            Matrix4x4 world = (Pose * context.ChunkOffset.Pose).ToMatrix4x4();
+            BoundingBox worldBox = BoundingBox.Transform(Resource.Model.BoundingBox, world);
+            if (!culler.Intersects(worldBox)) return;
+
+            DrawNormal(context, world);
+        }
+
+        protected void DrawNormal(in TransformedDrawContext context, in Matrix4x4 world)
+        {
             Drawing?.Invoke(this, context, world);
             context.DrawModel(Resource.Model, world);
         }

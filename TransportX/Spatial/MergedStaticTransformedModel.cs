@@ -122,5 +122,28 @@ namespace TransportX.Spatial
 
             base.Draw(context);
         }
+
+        public override void Draw<TCuller>(in TransformedDrawContext context, in TCuller culler)
+        {
+            if (context.Layer == RenderLayer.Normal)
+            {
+                if (!IsVisible) return;
+
+                Matrix4x4 world = (Pose * context.ChunkOffset.Pose).ToMatrix4x4();
+                BoundingBox worldBox = BoundingBox.Transform(Resource.Model.BoundingBox, world);
+                if (!culler.Intersects(worldBox)) return;
+
+                for (int i = 0; i < Children.Count; i++)
+                {
+                    Children[i].Draw(context, culler);
+                }
+
+                DrawNormal(context, world);
+            }
+            else
+            {
+                base.Draw(context, culler);
+            }
+        }
     }
 }
