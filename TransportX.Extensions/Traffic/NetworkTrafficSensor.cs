@@ -16,6 +16,7 @@ namespace TransportX.Extensions.Traffic
         private readonly ILaneTracker LaneTracker;
         private readonly TrafficSensorDebugVisual DebugVisual;
 
+        public bool IsEnabled { get; set; } = true;
         public float MaxDistance { get; set; } = float.MaxValue;
 
         public ITrafficEntity? Target { get; private set; } = null;
@@ -47,6 +48,14 @@ namespace TransportX.Extensions.Traffic
 
         public void Tick(IReadOnlyList<LanePathView> plannedRoute, TimeSpan elapsed)
         {
+            if (!IsEnabled)
+            {
+                Target = null;
+                IsTargetOncoming = false;
+                DistanceToTarget = float.MaxValue;
+                return;
+            }
+
             if (!LaneTracker.IsEnabled || LaneTracker.Path is null) throw new InvalidOperationException();
 
             LanePathView pathView = new(LaneTracker.Path, LaneTracker.Heading);

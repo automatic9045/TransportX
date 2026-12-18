@@ -61,7 +61,7 @@ namespace TransportX.Domains.RoadTraffic.Traffic
 
             float requestedBrakeAcceleration = float.MaxValue;
             bool isEmergencyBrake = false;
-            if (Sensor.Target is not null)
+            if (Sensor.IsEnabled && Sensor.Target is not null)
             {
                 float physicalDistance = Sensor.DistanceToTarget - Sensor.StopMargin;
                 float effectiveDistance = physicalDistance -

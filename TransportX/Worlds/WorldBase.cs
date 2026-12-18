@@ -196,7 +196,7 @@ namespace TransportX.Worlds
                 OldCameraChunk = cameraChunk;
 
                 Chunks.SetCameraChunk(cameraChunk, Options.SimulationChunkCount);
-                Bodies.SetCameraChunk(cameraChunk);
+                Bodies.SetCameraChunk(cameraChunk, Options.SimulationChunkCount);
             }
         }
 

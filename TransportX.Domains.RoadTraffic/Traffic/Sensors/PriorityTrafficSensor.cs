@@ -32,6 +32,7 @@ namespace TransportX.Domains.RoadTraffic.Traffic.Sensors
 
         private readonly PriorityEntity EntityCache = new();
 
+        public bool IsEnabled { get; set; } = true;
         public float MaxDistance { get; set; } = float.MaxValue;
 
         public ITrafficEntity? Target { get; private set; } = null;
@@ -63,6 +64,13 @@ namespace TransportX.Domains.RoadTraffic.Traffic.Sensors
 
         public void Tick(IReadOnlyList<LanePathView> plannedRoute, TimeSpan elapsed)
         {
+            if (!IsEnabled)
+            {
+                Target = null;
+                DistanceToTarget = float.MaxValue;
+                return;
+            }
+
             if (LaneTracker.Path is null) throw new InvalidOperationException();
 
             float totalLength = LaneTracker.Path.Length - new LanePathView(LaneTracker.Path, LaneTracker.Heading).ToViewS(LaneTracker.S);

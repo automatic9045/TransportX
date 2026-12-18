@@ -11,6 +11,7 @@ namespace TransportX.Traffic
 {
     public interface ITrafficSensor : IDebugDrawable
     {
+        bool IsEnabled { get; set; }
         float MaxDistance { get; set; }
 
         ITrafficEntity? Target { get; }

@@ -34,6 +34,7 @@ namespace TransportX.Domains.RoadTraffic.Traffic
         private readonly BlinkerLight LeftBlinkerLight;
         private readonly BlinkerLight RightBlinkerLight;
         private readonly BrakeLight BrakeLight;
+        private readonly SpatialTrafficSensor SpatialSensor;
 
         public override IRouteNavigator Navigator { get; }
         public override ILaneTracker LaneTracker { get; }
@@ -56,7 +57,7 @@ namespace TransportX.Domains.RoadTraffic.Traffic
             {
                 DebugColor = ColorRgba.FromSrgb(0, 1, 1),
             };
-            SpatialTrafficSensor spatialSensor = new(LaneTracker, PoseSolver, registry, obstacle => obstacle == networkSensor.Target || obstacle == this)
+            SpatialSensor = new SpatialTrafficSensor(LaneTracker, PoseSolver, registry, obstacle => obstacle == networkSensor.Target || obstacle == this)
             {
                 DebugColor = ColorRgba.FromSrgb(1, 0, 1),
             };
@@ -68,7 +69,7 @@ namespace TransportX.Domains.RoadTraffic.Traffic
             {
                 DebugColor = ColorRgba.FromSrgb(1, 1, 0),
             };
-            Sensor = new CompositeTrafficSensor([networkSensor, spatialSensor, signalSensor, prioritySensor]);
+            Sensor = new CompositeTrafficSensor([networkSensor, SpatialSensor, signalSensor, prioritySensor]);
 
             Driver = new CarDriver(LaneTracker, Sensor, Spec, personality);
             BlinkerDistance = 40 - personality.Factor * 20; // 20～40
@@ -86,6 +87,8 @@ namespace TransportX.Domains.RoadTraffic.Traffic
 
         public override void Tick(TimeSpan elapsed)
         {
+            SpatialSensor.IsEnabled = int.Abs(FromCamera.X) < SimulationChunkCount && int.Abs(FromCamera.Z) < SimulationChunkCount;
+
             base.Tick(elapsed);
             if (!IsEnabled) return;
 

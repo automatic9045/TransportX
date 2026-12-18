@@ -13,8 +13,12 @@ namespace TransportX.Bodies
 {
     public class RigidBody : WorldObject, IMovable, IDisposable
     {
+        protected int SimulationChunkCount { get; private set; } = int.MaxValue;
+
         public BodyStructure Structure { get; }
         public List<Light> Lights { get; } = [];
+
+        public ChunkIndex FromCamera { get; private set; } = ChunkIndex.Zero;
 
         public Vector3 Velocity => Structure.RootModel is null ? Vector3.NaN
             : Structure.RootModel is BodyTransformedModel bodyModel ? bodyModel.Velocity : Vector3.Zero;
@@ -35,8 +39,10 @@ namespace TransportX.Bodies
             Structure.Dispose();
         }
 
-        public virtual void SetFromCamera(ChunkIndex fromCamera)
+        public virtual void SetFromCamera(ChunkIndex fromCamera, int simulationChunkCount)
         {
+            FromCamera = fromCamera;
+            SimulationChunkCount = simulationChunkCount;
             Structure.SetFromCamera(fromCamera);
         }
 
@@ -52,6 +58,7 @@ namespace TransportX.Bodies
             ChunkIndex chunkOffset = WorldPose.Chunk - oldChunk;
             if (!chunkOffset.IsZero)
             {
+                FromCamera += chunkOffset;
                 foreach (TransformedModel model in Structure)
                 {
                     if (model is CollidableTransformedModel collidableModel)
@@ -81,6 +88,7 @@ namespace TransportX.Bodies
             ChunkIndex chunkOffset = WorldPose.Chunk - oldChunk;
             if (!chunkOffset.IsZero)
             {
+                FromCamera += chunkOffset;
                 foreach (TransformedModel model in Structure)
                 {
                     if (model is CollidableTransformedModel collidableModel)

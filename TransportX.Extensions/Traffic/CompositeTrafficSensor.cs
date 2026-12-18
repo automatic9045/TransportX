@@ -13,10 +13,12 @@ namespace TransportX.Extensions.Traffic
 {
     public class CompositeTrafficSensor : ITrafficSensor
     {
+        private readonly EmptySensor EmptySensorInstance = new();
         protected readonly IReadOnlyList<ITrafficSensor> Sensors;
 
         protected ITrafficSensor CurrentSensor;
 
+        public bool IsEnabled { get; set; } = true;
         public float MaxDistance { get; set; } = float.MaxValue;
 
         public ITrafficEntity? Target => CurrentSensor.Target;
@@ -49,10 +51,8 @@ namespace TransportX.Extensions.Traffic
 
         public CompositeTrafficSensor(IReadOnlyList<ITrafficSensor> sensors)
         {
-            if (sensors.Count == 0) throw new ArgumentException("1 個以上のセンサーを指定する必要があります。", nameof(sensors));
-
             Sensors = sensors;
-            CurrentSensor = Sensors[0];
+            CurrentSensor = EmptySensorInstance;
         }
 
         public void Dispose()
@@ -62,22 +62,49 @@ namespace TransportX.Extensions.Traffic
 
         public void Tick(IReadOnlyList<LanePathView> plannedRoute, TimeSpan elapsed)
         {
-            ITrafficSensor? currentSensor = null;
+            if (!IsEnabled)
+            {
+                CurrentSensor = EmptySensorInstance;
+                return;
+            }
+
+            ITrafficSensor currentSensor = EmptySensorInstance;
             for (int i = 0; i < Sensors.Count; i++)
             {
                 ITrafficSensor sensor = Sensors[i];
-                float searchDistance = currentSensor is null ? MaxDistance : currentSensor.DistanceToTarget + currentSensor.StopMargin;
+                if (!sensor.IsEnabled) continue;
+
+                float searchDistance = currentSensor == EmptySensorInstance ? MaxDistance : currentSensor.DistanceToTarget + currentSensor.StopMargin;
                 sensor.MaxDistance = searchDistance;
                 sensor.Tick(plannedRoute, elapsed);
-                if (currentSensor is null || sensor.DistanceToTarget + sensor.StopMargin < searchDistance) currentSensor = sensor;
+                if (currentSensor == EmptySensorInstance || sensor.DistanceToTarget + sensor.StopMargin < searchDistance) currentSensor = sensor;
             }
 
-            CurrentSensor = currentSensor!;
+            CurrentSensor = currentSensor;
         }
 
         public void Draw(in TransformedDrawContext context)
         {
             CurrentSensor.Draw(context);
+        }
+
+
+        private class EmptySensor : ITrafficSensor
+        {
+            public bool IsEnabled { get; set => throw new InvalidOperationException(); } = true;
+            public float MaxDistance { get; set; } = float.MaxValue;
+
+            public ITrafficEntity? Target => null;
+            public bool IsTargetOncoming => false;
+            public float DistanceToTarget => float.MaxValue;
+            public float StopMargin => 0;
+
+            public ColorRgba DebugColor { get; set; } = ColorRgba.Black;
+            public string? DebugName { get; set; } = null;
+
+            public void Dispose() { }
+            public void Tick(IReadOnlyList<LanePathView> plannedRoute, TimeSpan elapsed) { }
+            public void Draw(in TransformedDrawContext context) { }
         }
     }
 }

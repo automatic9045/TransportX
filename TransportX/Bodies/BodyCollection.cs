@@ -13,6 +13,7 @@ namespace TransportX.Bodies
     {
         private readonly List<RigidBody> Bodies = [];
         private ChunkIndex CameraChunk = ChunkIndex.Zero;
+        private int SimulationChunkCount = int.MaxValue;
 
         public RigidBody this[int index] => Bodies[index];
         public int Count => Bodies.Count;
@@ -32,7 +33,7 @@ namespace TransportX.Bodies
         public void Add(RigidBody body)
         {
             Bodies.Add(body);
-            body.SetFromCamera(body.WorldPose.Chunk - CameraChunk);
+            body.SetFromCamera(body.WorldPose.Chunk - CameraChunk, SimulationChunkCount);
             Added?.Invoke(body);
         }
 
@@ -49,17 +50,18 @@ namespace TransportX.Bodies
             }
         }
 
-        public void SetCameraChunk(ChunkIndex cameraChunk)
+        public void SetCameraChunk(ChunkIndex cameraChunk, int simulationChunkCount)
         {
             CameraChunk = cameraChunk;
+            SimulationChunkCount = simulationChunkCount;
             foreach (RigidBody body in this)
             {
                 ChunkIndex fromCamera = body.WorldPose.Chunk - cameraChunk;
-                body.SetFromCamera(fromCamera);
+                body.SetFromCamera(fromCamera, simulationChunkCount);
             }
         }
 
-        public void SubTick(TimeSpan elapsed, ChunkIndex cameraChunk, int computeChunkCount)
+        public void SubTick(TimeSpan elapsed, ChunkIndex cameraChunk, int simulationChunkCount)
         {
             foreach (RigidBody body in this)
             {
