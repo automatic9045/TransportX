@@ -38,12 +38,11 @@ namespace TransportX.Extensions.Traffic
         {
             if (Density <= 1e-6f) return;
 
-            ILanePath[] targetPaths = paths
-                .Where(path => path.AllowedTraffic.Contains(Context.TrafficType))
-                .ToArray();
-
-            foreach (ILanePath path in targetPaths)
+            foreach (ILanePath path in paths)
             {
+                if (path.Owner is NetworkNode) continue;
+                if (!path.AllowedTraffic.Contains(Context.TrafficType)) continue;
+
                 float density = Density;
                 if (path.Components.TryGet<TrafficDensityComponent>(out TrafficDensityComponent? component))
                 {
@@ -76,8 +75,12 @@ namespace TransportX.Extensions.Traffic
                 .Where(pin => pin.Definition.AllowedTraffic.Contains(Context.TrafficType));
 
             var rawSourcePaths = sourcePins.SelectMany(pin => Enumerable.Concat(
-                pin.SourcePaths.Where(path => path.AllowedTraffic.Contains(Context.TrafficType) && path.Directions.HasFlag(FlowDirections.Out)).Select(path => (Path: path, Heading: EntityDirection.Forward)),
-                pin.DestPaths.Where(path => path.AllowedTraffic.Contains(Context.TrafficType) && path.Directions.HasFlag(FlowDirections.In)).Select(path => (Path: path, Heading: EntityDirection.Backward))))
+                pin.SourcePaths.Where(path =>
+                    path.AllowedTraffic.Contains(Context.TrafficType)
+                    && path.Directions.HasFlag(FlowDirections.Out)).Select(path => (Path: path, Heading: EntityDirection.Forward)),
+                pin.DestPaths.Where(path =>
+                    path.AllowedTraffic.Contains(Context.TrafficType)
+                    && path.Directions.HasFlag(FlowDirections.In)).Select(path => (Path: path, Heading: EntityDirection.Backward))))
                 .ToArray();
 
             float[] cumulativeWeights = new float[rawSourcePaths.Length];
