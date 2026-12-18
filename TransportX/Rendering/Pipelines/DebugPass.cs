@@ -133,7 +133,7 @@ namespace TransportX.Rendering.Pipelines
 
                 anyLayerVisible = true;
                 RenderQueue.SubmitChunks(Resources.Context.Device, context.ViewContext, culler, world.Chunks, layer, RenderPassPurpose.Debug, context.Options.DrawChunkCount);
-                RenderQueue.SubmitBodies(Resources.Context.Device, context.ViewContext, culler, world.Bodies, layer, RenderPassPurpose.Debug);
+                RenderQueue.SubmitBodies(Resources.Context.Device, context.ViewContext, culler, world.Bodies, layer, RenderPassPurpose.Debug, context.Options.DrawChunkCount);
             }
 
             if (!anyLayerVisible) return;

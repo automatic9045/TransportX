@@ -199,7 +199,7 @@ namespace TransportX.Rendering.Pipelines
 
             // 2. Main scene pass (Load color + Clear depth)
             RenderQueue.SubmitChunks(Resources.Context.Device, context.ViewContext, culler, world.Chunks, RenderLayer.Normal, context.Purpose, context.Options.DrawChunkCount);
-            RenderQueue.SubmitBodies(Resources.Context.Device, context.ViewContext, culler, world.Bodies, RenderLayer.Normal, context.Purpose);
+            RenderQueue.SubmitBodies(Resources.Context.Device, context.ViewContext, culler, world.Bodies, RenderLayer.Normal, context.Purpose, context.Options.DrawChunkCount);
             ExecutePass(context, pipeline, postBuffer, isDeferred, clearColor: false, sceneConstants);
         }
 

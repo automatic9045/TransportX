@@ -67,18 +67,20 @@ namespace TransportX.Rendering.Pipelines
         }
 
         public static void SubmitBodies<TCuller>(this IRenderQueue renderQueue, GPUDevice device, in ViewContext viewContext, in TCuller culler,
-            IReadOnlyList<RigidBody> bodies, RenderLayer layer, RenderPassPurpose purpose)
+            IReadOnlyList<RigidBody> bodies, RenderLayer layer, RenderPassPurpose purpose, int drawChunkCount)
             where TCuller : struct, ICullingVolume
         {
             for (int i = 0; i < bodies.Count; i++)
             {
                 RigidBody body = bodies[i];
+                ChunkIndex chunkOffset = body.WorldPose.Chunk - viewContext.WorldPose.Chunk;
+                if (drawChunkCount <= int.Abs(chunkOffset.X) || drawChunkCount <= int.Abs(chunkOffset.Z)) continue;
 
                 TransformedDrawContext drawContext = new()
                 {
                     Device = device,
                     RenderQueue = renderQueue,
-                    ChunkOffset = body.WorldPose.Chunk - viewContext.WorldPose.Chunk,
+                    ChunkOffset = chunkOffset,
                     ViewContext = viewContext,
                     Layer = layer,
                     Purpose = purpose,

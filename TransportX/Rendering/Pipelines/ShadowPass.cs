@@ -222,7 +222,7 @@ namespace TransportX.Rendering.Pipelines
 
                 RenderQueue queue = RenderQueues[i];
                 queue.SubmitChunks(device, shadowViewContext, culler, chunks, RenderLayer.Normal, RenderPassPurpose.ShadowDepth, Options.DrawChunkCount);
-                queue.SubmitBodies(device, shadowViewContext, culler, bodies, RenderLayer.Normal, RenderPassPurpose.ShadowDepth);
+                queue.SubmitBodies(device, shadowViewContext, culler, bodies, RenderLayer.Normal, RenderPassPurpose.ShadowDepth, Options.DrawChunkCount);
                 queue.Upload(device, cmd, Resources.InstanceBuffer);
             }
 
