@@ -13,7 +13,7 @@
         </Surface>
     </Surfaces>
     <Materials>
-        <Material Name="White" BaseColor="#FFFFFF" Metallic="0" Roughness="0.8" Emissive="#FFFFFF" EmissiveStrength="1" />
+        <Material Name="White" BaseColor="#FFFFFF" Metallic="0" Roughness="0.8" />
     </Materials>
     <ColliderMaterials />
 </CrossSection>

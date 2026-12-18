@@ -33,14 +33,14 @@
         </Surface>
     </Surfaces>
     <Materials>
-        <Material Name="Asphalt" BaseColor="#FFFFFF" Metallic="0" Roughness="0.7" Emissive="#FFFFFF" EmissiveStrength="1">
+        <Material Name="Asphalt" BaseColor="#FFFFFF" Metallic="0" Roughness="0.7">
             <BaseColorTexture Path="Asphalt.png" SampleMode="Texture" />
         </Material>
-        <Material Name="Curbstone" BaseColor="#FFFFFF" Metallic="0" Roughness="1" Emissive="#FFFFFF" EmissiveStrength="1">
+        <Material Name="Curbstone" BaseColor="#FFFFFF" Metallic="0" Roughness="1">
             <BaseColorTexture Path="Curbstone.png" SampleMode="Texture" />
             <OcclusionTexture Path="CurbstoneOcclusion.png" SampleMode="Texture" />
         </Material>
-        <Material Name="Apron" BaseColor="#FFFFFF" Metallic="0" Roughness="1" Emissive="#FFFFFF" EmissiveStrength="1">
+        <Material Name="Apron" BaseColor="#FFFFFF" Metallic="0" Roughness="1">
             <BaseColorTexture Path="Curbstone.png" SampleMode="Texture" />
         </Material>
     </Materials>

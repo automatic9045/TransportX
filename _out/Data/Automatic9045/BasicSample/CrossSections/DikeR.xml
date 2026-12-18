@@ -19,7 +19,7 @@
         </Surface>
     </Surfaces>
     <Materials>
-        <Material Name="Grass" BaseColor="#FFFFFF" Metallic="0" Roughness="1" Emissive="#FFFFFF" EmissiveStrength="1">
+        <Material Name="Grass" BaseColor="#FFFFFF" Metallic="0" Roughness="1">
             <BaseColorTexture Path="Grass.png" SampleMode="Texture" />
             <NormalTexture Path="GrassNormal.png" SampleMode="Texture" />
         </Material>
