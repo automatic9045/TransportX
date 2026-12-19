@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using TransportX.Bodies;
 using TransportX.Network;
 using TransportX.Traffic;
 
@@ -12,10 +11,9 @@ namespace TransportX.Extensions.Traffic
 {
     public class RandomTrafficSpawner : ITrafficSpawner
     {
-        private readonly List<ITrafficEntity> Entities = [];
+        private readonly List<SpawnedEntity> Entities = [];
 
         private readonly TrafficSpawnContext Context;
-
         private readonly float Density;
         private readonly float AssumedSpeed;
 
@@ -106,10 +104,10 @@ namespace TransportX.Extensions.Traffic
         {
             for (int i = Entities.Count - 1; 0 <= i; i--)
             {
-                ITrafficEntity entity = Entities[i];
-                if (!entity.IsEnabled)
+                SpawnedEntity item = Entities[i];
+                if (!item.Entity.IsEnabled)
                 {
-                    Despawn(entity);
+                    item.Factory.Destroy(Context, item.Entity);
                     Entities.RemoveAt(i);
                 }
             }
@@ -145,21 +143,14 @@ namespace TransportX.Extensions.Traffic
                 if (float.Abs(path.Entities[i].S - s) < factory.Spec.Length) return null;
             }
 
-            ITrafficEntity entity = factory.Create(Context);
-            if (!entity.Spawn(path, heading, s))
-            {
-                Despawn(entity);
-                return null;
-            }
+            ITrafficEntity? entity = factory.Create(Context, path, heading, s);
+            if (entity is null) return null;
 
-            Entities.Add(entity);
+            Entities.Add(new SpawnedEntity(factory, entity));
             return entity;
         }
 
-        private void Despawn(ITrafficEntity entity)
-        {
-            if (entity is RigidBody body) Context.Bodies.Remove(body);
-            if (entity is IDisposable disposable) disposable.Dispose();
-        }
+
+        private readonly record struct SpawnedEntity(IEntityFactory Factory, ITrafficEntity Entity);
     }
 }

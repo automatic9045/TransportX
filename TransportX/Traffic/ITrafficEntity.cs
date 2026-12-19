@@ -19,7 +19,5 @@ namespace TransportX.Traffic
         EntityDirection Heading { get; }
         float S { get; }
         float SVelocity { get; }
-
-        bool Spawn(ILanePath path, EntityDirection heading, float s);
     }
 }

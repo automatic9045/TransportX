@@ -14,7 +14,7 @@ using TransportX.Traffic;
 
 namespace TransportX.Extensions.Traffic
 {
-    public abstract class AgentBase : RigidBody, IAutonomousEntity
+    public abstract class AgentBase : RigidBody, ITrafficEntity
     {
         private WireframeDebugModel? DebugModel = null;
 

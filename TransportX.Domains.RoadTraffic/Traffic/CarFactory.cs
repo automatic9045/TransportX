@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
+using TransportX.Network;
 using TransportX.Rendering;
 using TransportX.Traffic;
 
@@ -39,7 +40,7 @@ namespace TransportX.Domains.RoadTraffic.Traffic
             CarSpec = carSpec;
         }
 
-        public ITrafficEntity Create(in TrafficSpawnContext context)
+        public ITrafficEntity? Create(in TrafficSpawnContext context, ILanePath path, EntityDirection heading, float s)
         {
             DriverPersonality personality = new()
             {
@@ -51,10 +52,24 @@ namespace TransportX.Domains.RoadTraffic.Traffic
 
             Car car = new(context.PhysicsHost, context.Registry, context.TrafficType, Model, BlinkerLightLModel, BlinkerLightRModel, BrakeLightModel, CarSpec, personality);
             context.Bodies.Add(car);
+            if (!car.Spawn(path, heading, s))
+            {
+                context.Bodies.Remove(car);
+                car.Dispose();
+                return null;
+            }
 
             car.Sensor.DebugName = $"{nameof(Car)}_Sensor";
 
             return car;
+        }
+
+        public void Destroy(in TrafficSpawnContext context, ITrafficEntity entity)
+        {
+            if (entity is not Car car) throw new ArgumentException($"このファクトリで生成された {nameof(Car)} ではありません。", nameof(entity));
+
+            context.Bodies.Remove(car);
+            car.Dispose();
         }
     }
 }

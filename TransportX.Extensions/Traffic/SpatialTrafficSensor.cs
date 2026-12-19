@@ -245,11 +245,6 @@ namespace TransportX.Extensions.Traffic
                 S = originS + (int)originHeading * offset;
                 SVelocity = (int)originHeading * Vector3.Dot(originDirection, source.Velocity);
             }
-
-            public bool Spawn(ILanePath path, EntityDirection heading, float s)
-            {
-                throw new NotSupportedException();
-            }
         }
     }
 }

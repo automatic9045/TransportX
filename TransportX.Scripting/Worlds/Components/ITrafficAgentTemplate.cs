@@ -40,29 +40,13 @@ namespace TransportX.Scripting.Worlds.Components
 
                 EntitySpec IEntityFactory.Spec => Spec;
 
-                public ITrafficEntity Create(in TrafficSpawnContext context)
+                public ITrafficEntity? Create(in TrafficSpawnContext context, ILanePath path, EntityDirection heading, float s)
                 {
-                    return new Entity();
+                    return null;
                 }
-            }
 
-            private class Entity : WorldObject, ITrafficEntity
-            {
-                public Vector3 Velocity => Vector3.Zero;
-                public Vector3 AngularVelocity => Vector3.Zero;
-
-                public float Width => 1;
-                public float Height => 1;
-                public float Length => 1;
-                public bool IsEnabled => false;
-                public ILanePath? Path => null;
-                public EntityDirection Heading => EntityDirection.Forward;
-                public float S => 0;
-                public float SVelocity => 0;
-
-                public bool Spawn(ILanePath path, EntityDirection heading, float s)
+                public void Destroy(in TrafficSpawnContext context, ITrafficEntity entity)
                 {
-                    return false;
                 }
             }
         }

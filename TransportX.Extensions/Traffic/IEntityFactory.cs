@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
+using TransportX.Network;
 using TransportX.Traffic;
 
 namespace TransportX.Extensions.Traffic
@@ -12,6 +13,7 @@ namespace TransportX.Extensions.Traffic
     {
         EntitySpec Spec { get; }
 
-        ITrafficEntity Create(in TrafficSpawnContext context);
+        ITrafficEntity? Create(in TrafficSpawnContext context, ILanePath path, EntityDirection heading, float s);
+        void Destroy(in TrafficSpawnContext context, ITrafficEntity entity);
     }
 }

@@ -242,11 +242,6 @@ namespace TransportX.Domains.RoadTraffic.Traffic.Sensors
                 Heading = Target.Reverse ? EntityDirection.Backward : EntityDirection.Forward;
                 S = Target.FromViewS(0);
             }
-
-            public bool Spawn(ILanePath path, EntityDirection heading, float s)
-            {
-                throw new NotSupportedException();
-            }
         }
     }
 }
