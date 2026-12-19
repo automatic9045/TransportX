@@ -210,7 +210,13 @@ namespace TransportX.Rendering.Pipelines
         private unsafe void Generate(WorldBase world, WorldPose cameraWorldPose, SizeI viewportSize)
         {
             GPUDevice device = Resources.Context.Device;
-            GPUCommandBuffer cmd = Resources.Context.CommandBuffer;
+
+            // バグ https://github.com/libsdl-org/SDL/issues/16369 を回避するための暫定的な実装です。
+            // D3D12 でメイン描画と同じコマンドバッファを使うとサンプラーヒープの消費位置が 8 の倍数からズレ、
+            // 後続の OpaquePass でヒープ境界オーバーフロー（アクセス違反）が発生するため、独立したコマンドバッファで実行します。
+            // GPUCommandBuffer commandBuffer = Resources.Context.CommandBuffer;
+            GPUCommandBuffer dedicatedCommandBuffer = new(D3D12LightBufferWorkaround.IsRequired(device) ? SDL.AcquireGPUCommandBuffer(device.Handle) : nint.Zero);
+            GPUCommandBuffer commandBuffer = dedicatedCommandBuffer.IsNull ? Resources.Context.CommandBuffer : dedicatedCommandBuffer;
 
             CSMSamplingConstants csmConstants = Resources.Context.Shadow.Constants;
 
@@ -271,7 +277,7 @@ namespace TransportX.Rendering.Pipelines
                     model.Draw(drawContext);
                 }
 
-                RenderQueue.Upload(device, cmd, Resources.InstanceBuffer);
+                RenderQueue.Upload(device, commandBuffer, Resources.InstanceBuffer);
 
                 SDL.GPUColorTargetInfo colorTarget = new()
                 {
@@ -281,7 +287,7 @@ namespace TransportX.Rendering.Pipelines
                     LoadOp = SDL.GPULoadOp.Clear,
                     StoreOp = SDL.GPUStoreOp.Store,
                 };
-                GPURenderPass renderPass = new(SDL.BeginGPURenderPass(cmd.Handle, [colorTarget], 1, nint.Zero));
+                GPURenderPass renderPass = new(SDL.BeginGPURenderPass(commandBuffer.Handle, [colorTarget], 1, nint.Zero));
 
                 SDL.BindGPUGraphicsPipeline(renderPass.Handle, Pipeline.Handle);
                 SDL.SetGPUViewport(renderPass.Handle, new SDL.GPUViewport()
@@ -308,15 +314,15 @@ namespace TransportX.Rendering.Pipelines
                     IBLSaturation = world.DefaultEnvironment.IBL.Saturation,
                 };
 
-                SDL.PushGPUVertexUniformData(cmd.Handle, MainShaderSlots.VertexConstants.Scene, (nint)(&sceneConstants), (uint)sizeof(SceneConstants));
-                SDL.PushGPUFragmentUniformData(cmd.Handle, MainShaderSlots.PixelConstants.Scene, (nint)(&sceneConstants), (uint)sizeof(SceneConstants));
-                SDL.PushGPUFragmentUniformData(cmd.Handle, MainShaderSlots.PixelConstants.CSMSampling, (nint)(&csmConstants), (uint)sizeof(CSMSamplingConstants));
+                SDL.PushGPUVertexUniformData(commandBuffer.Handle, MainShaderSlots.VertexConstants.Scene, (nint)(&sceneConstants), (uint)sizeof(SceneConstants));
+                SDL.PushGPUFragmentUniformData(commandBuffer.Handle, MainShaderSlots.PixelConstants.Scene, (nint)(&sceneConstants), (uint)sizeof(SceneConstants));
+                SDL.PushGPUFragmentUniformData(commandBuffer.Handle, MainShaderSlots.PixelConstants.CSMSampling, (nint)(&csmConstants), (uint)sizeof(CSMSamplingConstants));
                 SDL.BindGPUFragmentSamplers(renderPass.Handle, MainShaderSlots.PixelTextures.EnvironmentIBL, auxBindings, 4);
                 Resources.LightBuffer.Bind(renderPass, MainShaderSlots.PixelStorageBuffers.Lights);
 
                 RenderQueue.Render(new DrawContext()
                 {
-                    CommandBuffer = cmd,
+                    CommandBuffer = commandBuffer,
                     RenderPass = renderPass,
                     InstanceBuffer = Resources.InstanceBuffer.Buffer,
                     MaterialSampler = TextureSampler,
@@ -329,7 +335,7 @@ namespace TransportX.Rendering.Pipelines
                 RenderQueue.Clear();
             }
 
-            SDL.GenerateMipmapsForGPUTexture(cmd.Handle, CubeTexture.Texture.Handle);
+            SDL.GenerateMipmapsForGPUTexture(commandBuffer.Handle, CubeTexture.Texture.Handle);
 
             SDL.GPUTextureSamplerBinding envSamplerBinding = new()
             {
@@ -347,7 +353,7 @@ namespace TransportX.Rendering.Pipelines
                     Layer = face,
                     Cycle = 0,
                 };
-                GPUComputePass computePass = new(SDL.BeginGPUComputePass(cmd.Handle, [outputBinding], 1, [], 0));
+                GPUComputePass computePass = new(SDL.BeginGPUComputePass(commandBuffer.Handle, [outputBinding], 1, [], 0));
                 SDL.BindGPUComputePipeline(computePass.Handle, IrradiancePipeline.Handle);
                 SDL.BindGPUComputeSamplers(computePass.Handle, ShaderSlots.EnvironmentTexture, [envSamplerBinding], 1);
 
@@ -355,7 +361,7 @@ namespace TransportX.Rendering.Pipelines
                 {
                     Face = face,
                 };
-                SDL.PushGPUComputeUniformData(cmd.Handle, ShaderSlots.Constants, (nint)(&irradianceConstants), (uint)sizeof(IrradianceConstants));
+                SDL.PushGPUComputeUniformData(commandBuffer.Handle, ShaderSlots.Constants, (nint)(&irradianceConstants), (uint)sizeof(IrradianceConstants));
 
                 SDL.DispatchGPUCompute(computePass.Handle, IrradianceResolution / 8, IrradianceResolution / 8, 1);
                 SDL.EndGPUComputePass(computePass.Handle);
@@ -377,7 +383,7 @@ namespace TransportX.Rendering.Pipelines
                         Layer = face,
                         Cycle = 0,
                     };
-                    GPUComputePass computePass = new(SDL.BeginGPUComputePass(cmd.Handle, [outputBinding], 1, [], 0));
+                    GPUComputePass computePass = new(SDL.BeginGPUComputePass(commandBuffer.Handle, [outputBinding], 1, [], 0));
                     SDL.BindGPUComputePipeline(computePass.Handle, PrefilterEnvPipeline.Handle);
                     SDL.BindGPUComputeSamplers(computePass.Handle, ShaderSlots.EnvironmentTexture, [envSamplerBinding], 1);
 
@@ -387,11 +393,16 @@ namespace TransportX.Rendering.Pipelines
                         SourceResolution = EnvironmentResolution,
                         Face = face,
                     };
-                    SDL.PushGPUComputeUniformData(cmd.Handle, ShaderSlots.Constants, (nint)(&prefilterConstants), (uint)sizeof(PrefilterConstants));
+                    SDL.PushGPUComputeUniformData(commandBuffer.Handle, ShaderSlots.Constants, (nint)(&prefilterConstants), (uint)sizeof(PrefilterConstants));
 
                     SDL.DispatchGPUCompute(computePass.Handle, groups, groups, 1);
                     SDL.EndGPUComputePass(computePass.Handle);
                 }
+            }
+
+            if (!dedicatedCommandBuffer.IsNull)
+            {
+                SDL.SubmitGPUCommandBuffer(commandBuffer.Handle);
             }
 
             IsGenerated = true;
