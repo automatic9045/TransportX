@@ -12,12 +12,23 @@ TransportXとは、ユーザーが自由にマップや車両を作成できる 
 こちら→ [Releases](https://github.com/automatic9045/TransportX/releases)
 
 ## 使用ライブラリ等（アルファベット順）
+各ライブラリのライセンス本文は [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) を参照してください。
+
+### [.NET Community Toolkit](https://github.com/CommunityToolkit/dotnet) (MIT)
+Copyright (c) .NET Foundation and Contributors
+
 ### [.NET Runtime](https://github.com/dotnet/runtime) (MIT)
 Copyright (c) .NET Foundation and Contributors
 
-### [AssimpNetter](https://github.com/Saalvage/AssimpNetter) (Assimp: BSD-3-Clause, AssimpNetter: MIT)
+### [Assimp](https://github.com/assimp/assimp) (BSD-3-Clause)
+Copyright (c) 2006-2026, assimp team
+
+### [AssimpNetter](https://github.com/Saalvage/AssimpNetter) (MIT)
 Copyright (c) 2012-2020 AssimpNet - Nicholas Woodfield  
 Copyright (c) 2024-2026 AssimpNetter - Stefan Koch
+
+### [BCnEncoder.NET](https://github.com/Nominom/BCnEncoder.NET) (MIT)
+Copyright (c) 2020 Nominom (Nomi Lakkala)
 
 ### [bepuphysics v2](https://github.com/bepu/bepuphysics2) (Apache-2.0)
 Copyright (c) Bepu Entertainment LLC
@@ -25,25 +36,35 @@ Copyright (c) Bepu Entertainment LLC
 ### [CppSharp](https://github.com/mono/CppSharp) (MIT)
 Copyright (c) 2016 João Matos, Dimitar Dobrev
 
-### [DirectXTexNet](https://github.com/deng0/DirectXTexNet) (MIT)
-Copyright (c) 2024 Dennis Gocke  
-Copyright (c) 2016 Simon Taylor  
-Copyright (c) 2011-2024 Microsoft Corp
+### [DirectX Shader Compiler (DXC)](https://github.com/microsoft/DirectXShaderCompiler) (NCSA)
+Copyright (c) 2003-2015 University of Illinois at Urbana-Champaign
 
 ### [Discord RPC C#](https://github.com/Lachee/discord-rpc-csharp) (MIT)
 Copyright (c) 2021 Lachee
 
-### [dotnet](https://github.com/dotnet/dotnet) (MIT)
-Copyright (c) .NET Foundation and Contributors
+### [Json.NET](https://github.com/JamesNK/Newtonsoft.Json) (MIT)
+Copyright (c) 2007 James Newton-King
+
+### [Native File Dialog Extended](https://github.com/btzy/nativefiledialog-extended) (Zlib)
+Copyright (c) Bernard Teo, Michael Labbe
 
 ### [NativeFileDialogs.NET](https://github.com/Speykious/NativeFileDialogs.NET) (Zlib)
 Copyright (c) 2022 Speykious
 
+### [OpenAL Soft](https://github.com/kcat/openal-soft) (LGPL-2.0-or-later)
+Copyright (c) Chris Robinson and Contributors
+
 ### [Roslyn](https://github.com/dotnet/roslyn) (MIT)
 Copyright (c) .NET Foundation and Contributors
 
-### [SharpGenTools](https://github.com/SharpGenTools/SharpGenTools) (MIT)
-Copyright (c) 2010-2017 Alexandre Mutel, 2017 Jeremy Koritzinsky
+### [SDL3](https://github.com/libsdl-org/SDL) (Zlib)
+Copyright (c) 1997-2026 Sam Lantinga
+
+### [SDL3-CS](https://github.com/edwardgushchin/SDL3-CS) (Zlib)
+Copyright (c) Eduard Gushchin
+
+### [SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross) (Zlib)
+Copyright (c) 2024 Sam Lantinga
 
 ### [SharpGLTF](https://github.com/vpenades/SharpGLTF) (MIT)
 Copyright (c) 2019 Vicente Penades
@@ -52,5 +73,12 @@ Copyright (c) 2019 Vicente Penades
 Copyright (c) 2019-2020 Ultz Limited  
 Copyright (c) 2021- .NET Foundation and Contributors
 
-### [Vortice.Windows](https://github.com/amerkoleci/Vortice.Windows) (MIT)
-Copyright (c) Amer Koleci and Contributors
+### [Skia](https://github.com/google/skia) (BSD-3-Clause)
+Copyright (c) 2011 Google Inc.
+
+### [SkiaSharp](https://github.com/mono/SkiaSharp) (MIT)
+Copyright (c) 2015-2016 Xamarin, Inc.  
+Copyright (c) 2017-2018 Microsoft Corporation
+
+### [SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross) (Apache-2.0)
+Copyright (c) The Khronos Group Inc. and Contributors
