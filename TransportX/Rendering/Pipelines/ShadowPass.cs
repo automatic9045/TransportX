@@ -7,7 +7,7 @@ using System.Text;
 using System.Threading.Tasks;
 
 using SDL3;
-using Vortice.Mathematics;
+using TransportX.Mathematics;
 
 using TransportX.Bodies;
 using TransportX.Rendering.Backend;

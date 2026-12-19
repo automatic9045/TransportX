@@ -5,7 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Mathematics;
+using TransportX.Mathematics;
 
 namespace TransportX.Spatial
 {

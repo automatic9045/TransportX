@@ -10,7 +10,7 @@ using TransportX.Rendering.Backend;
 using TransportX.Rendering.Backend.SDL;
 using TransportX.Spatial;
 
-using Vortice.Mathematics;
+using TransportX.Mathematics;
 
 namespace TransportX.Rendering.Pipelines
 {

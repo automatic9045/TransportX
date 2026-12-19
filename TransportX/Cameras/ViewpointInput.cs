@@ -5,7 +5,6 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Mathematics;
 
 using TransportX.Input;
 
@@ -30,7 +29,7 @@ namespace TransportX.Cameras
         private Vector2 RotateDelta = Vector2.Zero;
         private float ZoomDelta = 0;
 
-        public SizeI ClientSize { get; set; } = SizeI.Empty;
+        public Size ClientSize { get; set; } = Size.Empty;
 
         public ViewpointInput(IInputClient inputClient, ViewpointSet viewpoints)
         {

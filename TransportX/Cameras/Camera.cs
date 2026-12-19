@@ -5,7 +5,6 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Mathematics;
 
 using TransportX.Spatial;
 
@@ -74,7 +73,7 @@ namespace TransportX.Cameras
             OldWorldPose = WorldPose;
         }
 
-        public ViewContext CreateViewContext(SizeI clientSize)
+        public ViewContext CreateViewContext(Size clientSize)
         {
             Matrix4x4 projection = Matrix4x4.CreatePerspectiveFieldOfViewLeftHanded(FieldOfView, (float)clientSize.Width / clientSize.Height, 0.1f, 1000);
 

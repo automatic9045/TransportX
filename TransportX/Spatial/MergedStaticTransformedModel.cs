@@ -9,7 +9,7 @@ using BepuPhysics;
 using BepuPhysics.Collidables;
 using ColliderMesh = BepuPhysics.Collidables.Mesh;
 using BepuUtilities.Memory;
-using Vortice.Mathematics;
+using TransportX.Mathematics;
 
 using TransportX.Physics;
 using TransportX.Rendering;
@@ -86,7 +86,7 @@ namespace TransportX.Spatial
                 Matrix4x4 sourceMatrix = sources[i].Pose.ToMatrix4x4();
                 BoundingBox sourceBox = BoundingBox.Transform(sources[i].Resource.Model.BoundingBox, sourceMatrix);
 
-                boundingBox = i == 0 ? sourceBox : BoundingBox.CreateMerged(boundingBox, sourceBox);
+                boundingBox = i == 0 ? sourceBox : BoundingBox.Merge(boundingBox, sourceBox);
             }
 
             ColliderBase<ColliderMesh> newCollider = ColliderFactory.Mesh(physicsHost.Simulation, newMesh, material, new Pose(center), true);

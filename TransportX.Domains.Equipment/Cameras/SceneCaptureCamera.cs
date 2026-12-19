@@ -6,7 +6,6 @@ using System.Text;
 using System.Threading.Tasks;
 
 using SDL3;
-using Vortice.Mathematics;
 
 using TransportX.Rendering.Backend;
 using TransportX.Rendering.Pipelines;
@@ -37,7 +36,7 @@ namespace TransportX.Domains.Equipment.Cameras
             DepthTarget = depthTarget;
         }
 
-        public SceneCaptureCamera(IGraphicsHost graphicsHost, IWorldObject attachedTo, SizeI textureSize)
+        public SceneCaptureCamera(IGraphicsHost graphicsHost, IWorldObject attachedTo, Size textureSize)
         {
             AttachedTo = attachedTo;
 

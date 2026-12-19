@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Mathematics;
 
 using TransportX.Cameras;
 using TransportX.Rendering.Backend;
@@ -21,7 +20,7 @@ namespace TransportX.Rendering.Pipelines
         public required RenderPassFlags Flags { get; init; }
         public required RenderPassOutputMode OutputMode { get; init; }
         public required RenderPassPurpose Purpose { get; init; }
-        public required SizeI ViewportSize { get; init; }
+        public required Size ViewportSize { get; init; }
         public required TimeSpan Elapsed { get; init; }
 
         public RenderPassContext()

@@ -6,7 +6,6 @@ using System.Text;
 using System.Threading.Tasks;
 
 using BepuPhysics;
-using Vortice.Mathematics;
 
 using TransportX.Physics;
 using TransportX.Rendering;

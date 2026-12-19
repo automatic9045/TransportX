@@ -5,7 +5,6 @@ using System.Text;
 using System.Threading.Tasks;
 
 using SDL3;
-using Vortice.Mathematics;
 
 using TransportX.Rendering.Backend;
 using TransportX.Rendering.Backend.SDL;
@@ -20,7 +19,7 @@ namespace TransportX.Rendering.Pipelines
 
         public GPUCommandBuffer CommandBuffer { get; set; }
         public nint SwapchainTexture { get; set; }
-        public SizeI SwapchainSize { get; set; }
+        public Size SwapchainSize { get; set; }
         public ShadowBindings Shadow { get; set; }
         public IBLBindings IBL { get; set; }
         public PostProcessingBuffer? PostProcessingBuffer { get; set; }

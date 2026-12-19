@@ -6,7 +6,7 @@ using System.Text;
 using System.Threading.Tasks;
 
 using SDL3;
-using Vortice.Mathematics;
+using TransportX.Mathematics;
 
 using TransportX.Rendering.Backend.SDL;
 
@@ -45,7 +45,7 @@ namespace TransportX.Rendering
             BoundingBox boundingBox = Meshes.Count == 0 ? default : Meshes[0].BoundingBox;
             for (int i = 1; i < Meshes.Count; i++)
             {
-                boundingBox = BoundingBox.CreateMerged(boundingBox, Meshes[i].BoundingBox);
+                boundingBox = BoundingBox.Merge(boundingBox, Meshes[i].BoundingBox);
             }
 
             BoundingBox = boundingBox;

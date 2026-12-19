@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Mathematics;
 
 using TransportX.Communication;
 using TransportX.Diagnostics;
@@ -49,7 +48,7 @@ namespace TransportX.Domains.Equipment.Scripting.Commands
         {
             PanelModel = model;
             PanelOriginOffset = originOffset;
-            OpenAngle = MathHelper.ToRadians((float)openAngle);
+            OpenAngle = float.DegreesToRadians((float)openAngle);
             SlideDistance = (float)slideDistance;
             ArmLength = (float)armLength;
             return (TSelf)this;

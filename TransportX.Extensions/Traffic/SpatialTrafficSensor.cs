@@ -5,7 +5,7 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Mathematics;
+using TransportX.Mathematics;
 
 using TransportX.Network;
 using TransportX.Rendering;
@@ -126,7 +126,7 @@ namespace TransportX.Extensions.Traffic
                             p1, p2, p3, p4,
                             p1 + localUp, p2 + localUp, p3 + localUp, p4 + localUp,
                         ];
-                        BoundingBox bbox = BoundingBox.CreateFromPoints(bboxPoints);
+                        BoundingBox bbox = BoundingBox.FromPoints(bboxPoints);
 
                         if (advanceDistance + bbox.Max.Z < 0) continue;
                         if (bbox.Max.Y < 0 || LaneTracker.Height < bbox.Min.Y) continue;

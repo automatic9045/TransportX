@@ -8,7 +8,6 @@ using System.Text;
 using System.Threading.Tasks;
 
 using SDL3;
-using Vortice.Mathematics;
 
 using TransportX.Rendering.Backend;
 using TransportX.Rendering.Backend.SDL;
@@ -207,7 +206,7 @@ namespace TransportX.Rendering.Pipelines
             Bind();
         }
 
-        private unsafe void Generate(WorldBase world, WorldPose cameraWorldPose, SizeI viewportSize)
+        private unsafe void Generate(WorldBase world, WorldPose cameraWorldPose, Size viewportSize)
         {
             GPUDevice device = Resources.Context.Device;
 

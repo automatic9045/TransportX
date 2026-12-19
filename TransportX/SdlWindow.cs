@@ -6,7 +6,6 @@ using System.Text;
 using System.Threading.Tasks;
 
 using SDL3;
-using Vortice.Mathematics;
 
 namespace TransportX
 {
@@ -17,7 +16,7 @@ namespace TransportX
 
         public nint Handle { get; private set; }
         public nint Win32Hwnd => SDL.GetPointerProperty(SDL.GetWindowProperties(Handle), SDL.Props.WindowWin32HWNDPointer, nint.Zero);
-        public SizeI Size { get; private set; }
+        public Size Size { get; private set; }
 
         private string TitleKey;
         public string Title
@@ -36,7 +35,7 @@ namespace TransportX
         public event Action? Load;
         public event Action<double>? Update;
         public event Action<double>? Render;
-        public event Action<SizeI>? Resize;
+        public event Action<Size>? Resize;
         public event Action? Closing;
         public event Action<SDL.Event>? EventReceived;
 
@@ -56,7 +55,7 @@ namespace TransportX
 
             TitleKey = title;
             SDL.GetWindowSize(Handle, out int actualWidth, out int actualHeight);
-            Size = new SizeI(actualWidth, actualHeight);
+            Size = new Size(actualWidth, actualHeight);
         }
 
         public void Dispose()
@@ -93,7 +92,7 @@ namespace TransportX
                             break;
 
                         case SDL.EventType.WindowResized:
-                            Size = new SizeI(e.Window.Data1, e.Window.Data2);
+                            Size = new Size(e.Window.Data1, e.Window.Data2);
                             Resize?.Invoke(Size);
                             break;
                     }

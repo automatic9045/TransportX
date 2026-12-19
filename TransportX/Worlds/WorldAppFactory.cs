@@ -6,7 +6,6 @@ using System.Text;
 using System.Threading.Tasks;
 
 using SDL3;
-using Vortice.Mathematics;
 
 using TransportX.Audio;
 using TransportX.Cameras;

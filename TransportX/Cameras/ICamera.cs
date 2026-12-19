@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Mathematics;
 
 using TransportX.Spatial;
 
@@ -18,7 +17,7 @@ namespace TransportX.Cameras
         void Teleport(in WorldPose worldPose);
         void UpdateView(in WorldPose worldPose);
         void Tick(TimeSpan elapsed);
-        ViewContext CreateViewContext(SizeI clientSize);
+        ViewContext CreateViewContext(Size clientSize);
 
 
         [Flags]

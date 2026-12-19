@@ -5,7 +5,6 @@ using System.Text;
 using System.Threading.Tasks;
 
 using SDL3;
-using Vortice.Mathematics;
 
 namespace TransportX
 {
@@ -13,13 +12,13 @@ namespace TransportX
     {
         nint Handle { get; }
         nint Win32Hwnd { get; }
-        SizeI Size { get; }
+        Size Size { get; }
         string Title { get; set; }
 
         event Action? Load;
         event Action<double>? Update;
         event Action<double>? Render;
-        event Action<SizeI>? Resize;
+        event Action<Size>? Resize;
         event Action? Closing;
         event Action<SDL.Event>? EventReceived;
 

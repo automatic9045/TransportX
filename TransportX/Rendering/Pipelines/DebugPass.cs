@@ -6,7 +6,7 @@ using System.Text;
 using System.Threading.Tasks;
 
 using SDL3;
-using Vortice.Mathematics;
+using TransportX.Mathematics;
 
 using TransportX.Cameras;
 using TransportX.Rendering.Backend;
@@ -145,7 +145,7 @@ namespace TransportX.Rendering.Pipelines
                 return;
             }
 
-            SizeI swapchainSize = Resources.Context.SwapchainSize;
+            Size swapchainSize = Resources.Context.SwapchainSize;
             GPUCommandBuffer cmd = Resources.Context.CommandBuffer;
 
             RenderQueue.Upload(Resources.Context.Device, cmd, Resources.InstanceBuffer);

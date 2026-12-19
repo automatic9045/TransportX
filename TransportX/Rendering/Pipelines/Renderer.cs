@@ -5,7 +5,6 @@ using System.Text;
 using System.Threading.Tasks;
 
 using SDL3;
-using Vortice.Mathematics;
 
 using TransportX.Cameras;
 using TransportX.Rendering.Backend;
@@ -189,7 +188,7 @@ namespace TransportX.Rendering.Pipelines
 
         public void Render(ICamera camera, WorldBase world, TimeSpan elapsed)
         {
-            SizeI size = Platform.Window.Size;
+            Size size = Platform.Window.Size;
             if (size.Width <= 0 || size.Height <= 0)
             {
                 PostProcessingBuffer?.Dispose();
@@ -204,7 +203,7 @@ namespace TransportX.Rendering.Pipelines
             GPUCommandBuffer commandBuffer = new(cmdHandle);
             Resources.Context.CommandBuffer = commandBuffer;
             Resources.Context.SwapchainTexture = nint.Zero;
-            Resources.Context.SwapchainSize = SizeI.Empty;
+            Resources.Context.SwapchainSize = Size.Empty;
             Resources.InstanceBuffer.Reset();
 
             if (DepthTarget is null || DepthTarget.Size != size)
@@ -263,7 +262,7 @@ namespace TransportX.Rendering.Pipelines
                 && swapchainTexture != nint.Zero && 0 < width && 0 < height)
             {
                 Resources.Context.SwapchainTexture = swapchainTexture;
-                Resources.Context.SwapchainSize = new SizeI((int)width, (int)height);
+                Resources.Context.SwapchainSize = new Size((int)width, (int)height);
 
                 for (int i = 0; i < PresentPasses.Count; i++)
                 {

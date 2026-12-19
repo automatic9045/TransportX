@@ -5,7 +5,6 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Mathematics;
 
 using TransportX.Mathematics;
 using TransportX.Rendering;
@@ -70,7 +69,7 @@ namespace TransportX.Scripting.Worlds.Commands
                 crossSection = CrossSection.Empty;
             }
 
-            AdaptiveCurveSampler sampler = new((float)baseInterval, (float)maxDeviation, MathHelper.ToRadians((float)maxAngleDelta), (float)from, (float)to);
+            AdaptiveCurveSampler sampler = new((float)baseInterval, (float)maxDeviation, float.DegreesToRadians((float)maxAngleDelta), (float)from, (float)to);
             SplineExtrusion extrusion = new(crossSection, sampler, new Vector2((float)x, (float)y))
             {
                 VIntervalScale = (float)vIntervalScale,

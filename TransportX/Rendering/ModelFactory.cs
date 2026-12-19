@@ -10,7 +10,7 @@ using BepuPhysics;
 using BepuPhysics.Collidables;
 using CollisionMesh = BepuPhysics.Collidables.Mesh;
 using BepuUtilities.Memory;
-using BoundingBox = Vortice.Mathematics.BoundingBox;
+using BoundingBox = TransportX.Mathematics.BoundingBox;
 
 using TransportX.Diagnostics;
 using TransportX.Physics;

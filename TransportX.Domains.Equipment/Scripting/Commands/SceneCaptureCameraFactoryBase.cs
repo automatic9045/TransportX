@@ -7,7 +7,7 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Mathematics;
+using TransportX.Mathematics;
 
 using TransportX.Diagnostics;
 using TransportX.Rendering;
@@ -26,7 +26,7 @@ namespace TransportX.Domains.Equipment.Scripting.Commands
         private readonly ConcurrentDictionary<TransformedModel, HashSet<Material>> Projections = [];
 
         private IWorldObject? AttachedTo = null;
-        private SizeI TextureSizeValue = new(64, 64);
+        private Size TextureSizeValue = new(64, 64);
         private float FieldOfViewValue = float.Pi / 2;
         private float AspectRatioValue = 1;
         private RenderPassFlags RenderFlags = RenderPassFlags.None;
@@ -49,13 +49,13 @@ namespace TransportX.Domains.Equipment.Scripting.Commands
 
         public TSelf TextureSize(int width, int height)
         {
-            TextureSizeValue = new SizeI(width, height);
+            TextureSizeValue = new Size(width, height);
             return (TSelf)this;
         }
 
         public TSelf FieldOfView(double degrees)
         {
-            FieldOfViewValue = MathHelper.ToRadians((float)degrees);
+            FieldOfViewValue = float.DegreesToRadians((float)degrees);
             return (TSelf)this;
         }
 

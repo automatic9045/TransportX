@@ -5,7 +5,7 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
-using Vortice.Mathematics;
+using TransportX.Mathematics;
 
 using TransportX.Diagnostics;
 using TransportX.Rendering.Backend.SDL;
@@ -70,7 +70,7 @@ namespace TransportX.Rendering
             BoundingBox boundingBox = meshes.Count == 0 ? default : meshes[0].BoundingBox;
             for (int i = 1; i < meshes.Count; i++)
             {
-                boundingBox = BoundingBox.CreateMerged(boundingBox, meshes[i].BoundingBox);
+                boundingBox = BoundingBox.Merge(boundingBox, meshes[i].BoundingBox);
             }
             return boundingBox;
         }

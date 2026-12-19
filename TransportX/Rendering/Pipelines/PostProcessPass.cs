@@ -7,7 +7,6 @@ using System.Text;
 using System.Threading.Tasks;
 
 using SDL3;
-using Vortice.Mathematics;
 
 using TransportX.Environment;
 using TransportX.Rendering.Backend;
@@ -519,7 +518,7 @@ namespace TransportX.Rendering.Pipelines
             nint swapchainTexture = Resources.Context.SwapchainTexture;
             if (swapchainTexture != nint.Zero)
             {
-                SizeI swapchainSize = Resources.Context.SwapchainSize;
+                Size swapchainSize = Resources.Context.SwapchainSize;
                 SDL.GPUColorTargetInfo colorTarget = new()
                 {
                     Texture = swapchainTexture,

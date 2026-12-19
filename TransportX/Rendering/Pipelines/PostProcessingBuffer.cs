@@ -5,7 +5,6 @@ using System.Text;
 using System.Threading.Tasks;
 
 using SDL3;
-using Vortice.Mathematics;
 
 using TransportX.Rendering.Backend;
 using TransportX.Rendering.Backend.SDL;
@@ -17,7 +16,7 @@ namespace TransportX.Rendering.Pipelines
         private const int BloomMipCount = 5;
 
 
-        public SizeI Size { get; }
+        public Size Size { get; }
 
         public RenderTarget AmbientBuffer { get; }
         public RenderTarget DirectionalBuffer { get; }
@@ -30,7 +29,7 @@ namespace TransportX.Rendering.Pipelines
         public IReadOnlyList<RenderTarget> BloomMips { get; }
         public RenderTarget LdrBuffer { get; }
 
-        public PostProcessingBuffer(GPUDevice device, SizeI size)
+        public PostProcessingBuffer(GPUDevice device, Size size)
         {
             Size = size;
 
