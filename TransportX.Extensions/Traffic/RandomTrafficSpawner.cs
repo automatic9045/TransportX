@@ -1,10 +1,10 @@
 ﻿using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
+using TransportX.Bodies;
 using TransportX.Network;
 using TransportX.Traffic;
 
@@ -12,7 +12,7 @@ namespace TransportX.Extensions.Traffic
 {
     public class RandomTrafficSpawner : ITrafficSpawner
     {
-        private readonly ConcurrentDictionary<IEntityFactory, List<ITrafficEntity>> Entities = [];
+        private readonly List<ITrafficEntity> Entities = [];
 
         private readonly TrafficSpawnContext Context;
 
@@ -104,6 +104,16 @@ namespace TransportX.Extensions.Traffic
 
         public void Tick(TimeSpan elapsed)
         {
+            for (int i = Entities.Count - 1; 0 <= i; i--)
+            {
+                ITrafficEntity entity = Entities[i];
+                if (!entity.IsEnabled)
+                {
+                    Despawn(entity);
+                    Entities.RemoveAt(i);
+                }
+            }
+
             if (TotalWeight < 1e-6f || SourcePaths.Count == 0) return;
 
             SinceLastSpawn += elapsed;
@@ -135,31 +145,21 @@ namespace TransportX.Extensions.Traffic
                 if (float.Abs(path.Entities[i].S - s) < factory.Spec.Length) return null;
             }
 
-            ITrafficEntity entity;
-            List<ITrafficEntity> entities = Entities.GetOrAdd(factory, _ => []);
-
-            ITrafficEntity? disabledEntity = null;
-            for (int i = 0; i < entities.Count; i++)
+            ITrafficEntity entity = factory.Create(Context);
+            if (!entity.Spawn(path, heading, s))
             {
-                if (!entities[i].IsEnabled)
-                {
-                    disabledEntity = entities[i];
-                    break;
-                }
+                Despawn(entity);
+                return null;
             }
 
-            if (entities.Count == 0 || disabledEntity is null)
-            {
-                entity = factory.Create(Context);
-                entities.Add(entity);
-            }
-            else
-            {
-                entity = disabledEntity;
-            }
+            Entities.Add(entity);
+            return entity;
+        }
 
-            bool spawned = entity.Spawn(path, heading, s);
-            return spawned ? entity : null;
+        private void Despawn(ITrafficEntity entity)
+        {
+            if (entity is RigidBody body) Context.Bodies.Remove(body);
+            if (entity is IDisposable disposable) disposable.Dispose();
         }
     }
 }

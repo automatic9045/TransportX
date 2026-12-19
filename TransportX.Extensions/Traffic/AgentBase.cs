@@ -16,7 +16,6 @@ namespace TransportX.Extensions.Traffic
 {
     public abstract class AgentBase : RigidBody, IAutonomousEntity
     {
-        private ILaneTracker? SubscribedTracker = null;
         private WireframeDebugModel? DebugModel = null;
 
         public abstract IRouteNavigator Navigator { get; }
@@ -47,6 +46,9 @@ namespace TransportX.Extensions.Traffic
 
         public override void Dispose()
         {
+            Path?.Exit(this);
+            LaneTracker.PathChanged -= OnPathChanged;
+
             base.Dispose();
             DebugModel?.Dispose();
             Sensor.Dispose();
@@ -57,11 +59,8 @@ namespace TransportX.Extensions.Traffic
             FlowDirections direction = heading == EntityDirection.Forward ? FlowDirections.Out : FlowDirections.In;
             if (!path.Directions.HasFlag(direction)) throw new ArgumentException("進行方向が進路の方向と一致しません。", nameof(heading));
 
-            if (SubscribedTracker is null)
-            {
-                LaneTracker.PathChanged += OnPathChanged;
-                SubscribedTracker = LaneTracker;
-            }
+            LaneTracker.PathChanged -= OnPathChanged;
+            LaneTracker.PathChanged += OnPathChanged;
 
             LaneTracker.Initialize(path, heading, s);
 
@@ -80,18 +79,12 @@ namespace TransportX.Extensions.Traffic
         {
             if (!IsEnabled) return;
             if (Path is null) throw new InvalidOperationException();
-            if (SubscribedTracker != LaneTracker) throw new NotSupportedException($"実行中に {nameof(LaneTracker)} プロパティの値を変更することはできません。");
 
             Sensor.Tick(Navigator.PlannedRoute, elapsed);
             Driver.Tick(elapsed);
 
             LaneTracker.Tick(Driver.Acceleration, elapsed);
-            if (!LaneTracker.IsEnabled)
-            {
-                WorldPose worldPose = new(new ChunkIndex(int.MaxValue, int.MaxValue), new Pose(0, Random.Shared.NextSingle() * 1000, 0));
-                Locate(worldPose);
-                return;
-            }
+            if (!LaneTracker.IsEnabled) return;
 
             LanePathView pathView = new(Path!, Heading);
             PoseSolver.Tick(LaneTracker.History, pathView, pathView.ToViewS(S), elapsed);
@@ -100,6 +93,7 @@ namespace TransportX.Extensions.Traffic
 
         public override void Draw<TCuller>(in TransformedDrawContext context, in TCuller culler)
         {
+            if (!IsEnabled) return;
             base.Draw(context, culler);
 
             if (context.Layer == RenderLayer.Traffic)
