@@ -12,6 +12,7 @@ namespace TransportX.Bodies
     public class BodyCollection : IBodyCollection, IDisposable
     {
         private readonly List<RigidBody> Bodies = [];
+        private ChunkIndex CameraChunk = ChunkIndex.Zero;
 
         public RigidBody this[int index] => Bodies[index];
         public int Count => Bodies.Count;
@@ -31,6 +32,7 @@ namespace TransportX.Bodies
         public void Add(RigidBody body)
         {
             Bodies.Add(body);
+            body.SetFromCamera(body.WorldPose.Chunk - CameraChunk);
             Added?.Invoke(body);
         }
 
@@ -49,6 +51,7 @@ namespace TransportX.Bodies
 
         public void SetCameraChunk(ChunkIndex cameraChunk)
         {
+            CameraChunk = cameraChunk;
             foreach (RigidBody body in this)
             {
                 ChunkIndex fromCamera = body.WorldPose.Chunk - cameraChunk;
