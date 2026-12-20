@@ -138,8 +138,8 @@ namespace TransportX.Rendering.Pipelines
 
             if (!anyLayerVisible) return;
 
-            nint swapchainTexture = Resources.Context.SwapchainTexture;
-            if (swapchainTexture == nint.Zero)
+            GPUSwapchainTexture swapchainTexture = Resources.Context.SwapchainTexture;
+            if (swapchainTexture.IsNull)
             {
                 RenderQueue.Clear();
                 return;
@@ -152,7 +152,7 @@ namespace TransportX.Rendering.Pipelines
 
             SDL.GPUColorTargetInfo colorTarget = new()
             {
-                Texture = swapchainTexture,
+                Texture = swapchainTexture.Handle,
                 LoadOp = SDL.GPULoadOp.Load,
                 StoreOp = SDL.GPUStoreOp.Store,
             };

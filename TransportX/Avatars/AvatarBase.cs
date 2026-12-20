@@ -19,6 +19,7 @@ using TransportX.Network;
 using TransportX.Physics;
 using TransportX.Rendering;
 using TransportX.Rendering.Backend;
+using TransportX.Rendering.Pipelines;
 using TransportX.Spatial;
 using TransportX.Traffic;
 using TransportX.Worlds;
@@ -38,6 +39,7 @@ namespace TransportX.Avatars
         public IInputHost InputHost { get; }
         public IInputClient InputClient { get; }
         public IPhysicsHost PhysicsHost { get; }
+        public IRenderer Renderer { get; }
         public IErrorCollector ErrorCollector { get; }
         public PluginLoadContext AppContext { get; }
         public PluginLoadContext WorldContext { get; }
@@ -109,6 +111,7 @@ namespace TransportX.Avatars
             InputHost = builder.World.InputHost;
             InputClient = builder.World.InputClient;
             PhysicsHost = builder.World.PhysicsHost;
+            Renderer = builder.World.Renderer;
             ErrorCollector = builder.World.ErrorCollector;
             AppContext = builder.World.AppContext;
             WorldContext = builder.World.WorldContext;

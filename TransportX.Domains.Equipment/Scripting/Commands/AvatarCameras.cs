@@ -15,7 +15,7 @@ namespace TransportX.Domains.Equipment.Scripting.Commands
         internal List<VelocityTrackedWorldSpaceModel> TrackedModels { get; } = [];
         internal ScriptAvatar Avatar { get; }
 
-        public AvatarCameras(ScriptAvatar avatar) : base(avatar.GraphicsHost, avatar.ErrorCollector)
+        public AvatarCameras(ScriptAvatar avatar) : base(avatar.GraphicsHost, avatar.Renderer, avatar.ErrorCollector)
         {
             Avatar = avatar;
         }

@@ -74,12 +74,13 @@ namespace TransportX.Worlds
                 nint cmdHandle = SDL.AcquireGPUCommandBuffer(GraphicsHost.Device.Handle);
                 if (cmdHandle != nint.Zero)
                 {
-                    if (SDL.WaitAndAcquireGPUSwapchainTexture(cmdHandle, GraphicsClient.Window.Handle, out nint swapchainTexture, out uint width, out uint height)
-                        && swapchainTexture != nint.Zero && 0 < width && 0 < height)
+                    if (SDL.WaitAndAcquireGPUSwapchainTexture(cmdHandle, GraphicsClient.Window.Handle, out nint swapchainTextureHandle, out uint width, out uint height)
+                        && swapchainTextureHandle != nint.Zero && 0 < width && 0 < height)
                     {
+                        GPUSwapchainTexture swapchainTexture = new(swapchainTextureHandle);
                         SDL.GPUColorTargetInfo colorTarget = new()
                         {
-                            Texture = swapchainTexture,
+                            Texture = swapchainTexture.Handle,
                             ClearColor = new SDL.FColor() { R = 0f, G = 0f, B = 0f, A = 1f },
                             LoadOp = SDL.GPULoadOp.Clear,
                             StoreOp = SDL.GPUStoreOp.Store,
@@ -110,7 +111,6 @@ namespace TransportX.Worlds
                 Viewpoints.Free.Locate(cameraPose);
             }
 
-            Renderer.InitializeComponents(World.Components.Values.Concat(World.Avatar?.Components.Values ?? []).OfType<ISceneCaptureComponent>());
             World.OnStart();
 
             Viewpoints.Updated += () =>

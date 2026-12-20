@@ -13,6 +13,7 @@ using TransportX.Diagnostics;
 using TransportX.Input;
 using TransportX.Physics;
 using TransportX.Rendering.Backend;
+using TransportX.Rendering.Pipelines;
 
 namespace TransportX.Worlds
 {
@@ -28,6 +29,7 @@ namespace TransportX.Worlds
         public required IInputHost InputHost { get; init; }
         public required IInputClient InputClient { get; init; }
         public required IPhysicsHost PhysicsHost { get; init; }
+        public required IRenderer Renderer { get; init; }
         public required WorldOptions Options { get; init; }
         public required IErrorCollector ErrorCollector { get; init; }
         public required PluginLoadContext AppContext { get; init; }

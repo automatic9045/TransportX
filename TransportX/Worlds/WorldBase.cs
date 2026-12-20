@@ -19,6 +19,7 @@ using TransportX.Environment;
 using TransportX.Input;
 using TransportX.Input.Configuration;
 using TransportX.Rendering.Backend;
+using TransportX.Rendering.Pipelines;
 using TransportX.Physics;
 using TransportX.Spatial;
 using TransportX.Traffic;
@@ -38,6 +39,7 @@ namespace TransportX.Worlds
         public IInputHost InputHost { get; }
         public IInputClient InputClient { get; }
         public IPhysicsHost PhysicsHost { get; }
+        public IRenderer Renderer { get; }
         public WorldOptions Options { get; }
         public IErrorCollector ErrorCollector { get; }
         public PluginLoadContext AppContext { get; }
@@ -86,6 +88,7 @@ namespace TransportX.Worlds
             AudioClient = builder.AudioClient;
             InputHost = builder.InputHost;
             PhysicsHost = builder.PhysicsHost;
+            Renderer = builder.Renderer;
             Options = builder.Options;
             ErrorCollector = builder.ErrorCollector;
             AppContext = builder.AppContext;

@@ -14,29 +14,27 @@ using TransportX.Worlds;
 
 namespace TransportX.Rendering.Pipelines
 {
-    public class Renderer : IRenderer
+    public class Renderer : IPipelineRenderer
     {
         private const int MaxInstanceCount = 65536;
         private const int MaxLightCount = 256;
 
 
-        private readonly IReadOnlyList<IDisposable> OwnedPasses;
-        private readonly SceneCapturePass SceneCapturePass;
-        private readonly PostProcessPass PostProcessPass;
+        private readonly IReadOnlyList<IDisposable> StandardPasses;
+        private readonly FrameFenceTracker FenceTracker;
 
         protected readonly Platform Platform;
         protected readonly IGraphicsHost GraphicsHost;
         protected readonly IGraphicsClient GraphicsClient;
         protected readonly RendererOptions Options;
 
-        protected readonly RenderResourceSet Resources;
-        protected readonly FramePipeline FramePipeline;
-        protected readonly ViewPipeline ViewPipeline;
-
         private RenderTarget? DepthTarget;
         private PostProcessingBuffer? PostProcessingBuffer;
 
-        public float? CenterDepth => PostProcessPass.CenterDepth;
+        public RenderResourceSet Resources { get; }
+        public FramePipeline FramePipeline { get; }
+        public ViewPipeline ViewPipeline { get; }
+        public float? CenterDepth => Resources.Context.CenterDepth;
 
         public Renderer(Platform platform, IGraphicsHost graphicsHost, IGraphicsClient graphicsClient, RendererOptions options)
         {
@@ -46,7 +44,8 @@ namespace TransportX.Rendering.Pipelines
             Options = options;
 
             GPUDevice device = GraphicsHost.Device;
-            RenderContext renderContext = new(device, GraphicsClient.SwapchainFormat, GraphicsClient.DepthFormat);
+            FenceTracker = new FrameFenceTracker(device);
+            RenderContext renderContext = new(device, GraphicsClient.SwapchainFormat, GraphicsClient.DepthFormat, FenceTracker);
 
             InstanceBuffer instanceBuffer = new(device, MaxInstanceCount);
             // 本来の実装:
@@ -87,26 +86,23 @@ namespace TransportX.Rendering.Pipelines
             ViewPipeline.Add(StandardPassOrder.View.Opaque, opaquePass);
 
             ShadowPass shadowPass = new(Resources, Options.ShadowOptions);
-            SceneCapturePass = new SceneCapturePass(Resources);
             IBLPass iblPass = new(Resources);
             ScenePass scenePass = new(Resources);
-            PostProcessPass = new PostProcessPass(Resources);
+            PostProcessPass postProcessPass = new(Resources);
             DebugPass debugPass = new(Resources);
 
             FramePipeline = new FramePipeline();
             FramePipeline.Add(RenderPhase.Offscreen, StandardPassOrder.Frame.Offscreen.Shadow, shadowPass);
-            FramePipeline.Add(RenderPhase.Offscreen, StandardPassOrder.Frame.Offscreen.SceneCapture, SceneCapturePass);
             FramePipeline.Add(RenderPhase.Offscreen, StandardPassOrder.Frame.Offscreen.IBL, iblPass);
             FramePipeline.Add(RenderPhase.Offscreen, StandardPassOrder.Frame.Offscreen.Scene, scenePass);
-            FramePipeline.Add(RenderPhase.Present, StandardPassOrder.Frame.Present.PostProcess, PostProcessPass);
+            FramePipeline.Add(RenderPhase.Present, StandardPassOrder.Frame.Present.PostProcess, postProcessPass);
             FramePipeline.Add(RenderPhase.Present, StandardPassOrder.Frame.Present.Overlay, debugPass);
 
-            OwnedPasses = [
+            StandardPasses = [
                 shadowPass,
-                SceneCapturePass,
                 iblPass,
                 scenePass,
-                PostProcessPass,
+                postProcessPass,
                 debugPass,
                 backgroundModelsPass,
                 opaquePass,
@@ -187,27 +183,26 @@ namespace TransportX.Rendering.Pipelines
 
         public void Dispose()
         {
+            FenceTracker.Dispose();
+
             PostProcessingBuffer?.Dispose();
             PostProcessingBuffer = null;
 
             DepthTarget?.Dispose();
             DepthTarget = null;
 
-            for (int i = 0; i < OwnedPasses.Count; i++)
+            for (int i = 0; i < StandardPasses.Count; i++)
             {
-                OwnedPasses[i].Dispose();
+                StandardPasses[i].Dispose();
             }
 
             Resources.Dispose();
         }
 
-        public void InitializeComponents(IEnumerable<ISceneCaptureComponent> sceneCaptureComponents)
-        {
-            SceneCapturePass.InitializeComponents(sceneCaptureComponents);
-        }
-
         public void Render(ICamera camera, WorldBase world, TimeSpan elapsed)
         {
+            FenceTracker.BeginFrame();
+
             Size size = Platform.Window.Size;
             if (size.Width <= 0 || size.Height <= 0)
             {
@@ -222,7 +217,7 @@ namespace TransportX.Rendering.Pipelines
 
             GPUCommandBuffer commandBuffer = new(cmdHandle);
             Resources.Context.CommandBuffer = commandBuffer;
-            Resources.Context.SwapchainTexture = nint.Zero;
+            Resources.Context.SwapchainTexture = default;
             Resources.Context.SwapchainSize = Size.Empty;
             Resources.InstanceBuffer.Reset();
 
@@ -271,27 +266,16 @@ namespace TransportX.Rendering.Pipelines
 
             FramePipeline.Execute(RenderPhase.Offscreen, context, world);
 
-            if (SDL.WaitAndAcquireGPUSwapchainTexture(commandBuffer.Handle, GraphicsClient.Window.Handle, out nint swapchainTexture, out uint width, out uint height)
-                && swapchainTexture != nint.Zero && 0 < width && 0 < height)
+            if (SDL.WaitAndAcquireGPUSwapchainTexture(commandBuffer.Handle, GraphicsClient.Window.Handle, out nint swapchainTextureHandle, out uint width, out uint height)
+                && swapchainTextureHandle != nint.Zero && 0 < width && 0 < height)
             {
-                Resources.Context.SwapchainTexture = swapchainTexture;
+                Resources.Context.SwapchainTexture = new GPUSwapchainTexture(swapchainTextureHandle);
                 Resources.Context.SwapchainSize = new Size((int)width, (int)height);
 
                 FramePipeline.Execute(RenderPhase.Present, context, world);
             }
 
-            if (PostProcessPass.HasPendingReadback)
-            {
-                nint fenceHandle = SDL.SubmitGPUCommandBufferAndAcquireFence(commandBuffer.Handle);
-                if (fenceHandle != nint.Zero)
-                {
-                    PostProcessPass.SetReadbackFence(new GPUFence(GraphicsHost.Device, fenceHandle));
-                }
-            }
-            else
-            {
-                SDL.SubmitGPUCommandBuffer(commandBuffer.Handle);
-            }
+            FenceTracker.Submit(commandBuffer);
         }
     }
 }

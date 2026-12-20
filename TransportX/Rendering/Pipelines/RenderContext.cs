@@ -13,23 +13,29 @@ namespace TransportX.Rendering.Pipelines
 {
     public class RenderContext
     {
+        private readonly FrameFenceTracker FenceTracker;
+
         public GPUDevice Device { get; }
         public SDL.GPUTextureFormat SwapchainFormat { get; }
         public SDL.GPUTextureFormat DepthFormat { get; }
 
         public GPUCommandBuffer CommandBuffer { get; set; }
-        public nint SwapchainTexture { get; set; }
+        public GPUSwapchainTexture SwapchainTexture { get; set; }
         public Size SwapchainSize { get; set; }
         public ShadowBindings Shadow { get; set; }
         public IBLBindings IBL { get; set; }
         public PostProcessingBuffer? PostProcessingBuffer { get; set; }
+        public float? CenterDepth { get; set; }
 
-        public RenderContext(GPUDevice device, SDL.GPUTextureFormat swapchainFormat, SDL.GPUTextureFormat depthFormat)
+        public RenderContext(GPUDevice device, SDL.GPUTextureFormat swapchainFormat, SDL.GPUTextureFormat depthFormat, FrameFenceTracker fenceTracker)
         {
             Device = device;
             SwapchainFormat = swapchainFormat;
             DepthFormat = depthFormat;
+            FenceTracker = fenceTracker;
         }
+
+        public FrameFence RequestSubmitFence() => FenceTracker.Request();
 
 
         public readonly struct ShadowBindings

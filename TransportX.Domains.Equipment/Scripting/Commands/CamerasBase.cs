@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using TransportX.Components;
 using TransportX.Diagnostics;
 using TransportX.Rendering.Backend;
+using TransportX.Rendering.Pipelines;
 
 using TransportX.Scripting;
 using TransportX.Scripting.Collections;
@@ -26,12 +27,12 @@ namespace TransportX.Domains.Equipment.Scripting.Commands
         private readonly ScriptKeyedList<string, SceneCaptureCameraCommand> SceneCaptureKey;
         public IReadOnlyScriptKeyedList<string, SceneCaptureCameraCommand> SceneCapture => SceneCaptureKey;
 
-        protected CamerasBase(IGraphicsHost graphicsHost, IErrorCollector errorCollector)
+        protected CamerasBase(IGraphicsHost graphicsHost, IRenderer renderer, IErrorCollector errorCollector)
         {
             GraphicsHost = graphicsHost;
             ErrorCollector = errorCollector;
 
-            Source = new CameraCollectionComponent();
+            Source = new CameraCollectionComponent(renderer);
 
             SceneCaptureKey = new ScriptKeyedList<string, SceneCaptureCameraCommand>(
                 camera => camera.Key, ErrorCollector, "シーンキャプチャカメラ", key => SceneCaptureCameraCommand.Empty(ErrorCollector, key));

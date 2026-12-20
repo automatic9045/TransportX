@@ -12,29 +12,38 @@ namespace TransportX.Rendering.Pipelines
 {
     public class ViewPipeline
     {
-        private readonly List<PassEntry> Passes = [];
+        private readonly List<PassEntry> PassesKey = [];
+        public IReadOnlyList<PassEntry> Passes => PassesKey;
+
+        public IEnumerable<T> GetPasses<T>() where T : class, IViewPass
+        {
+            for (int i = 0; i < PassesKey.Count; i++)
+            {
+                if (PassesKey[i].Pass is T pass) yield return pass;
+            }
+        }
 
         public void Add(int order, IViewPass pass)
         {
-            int insertIndex = Passes.Count;
-            for (int i = 0; i < Passes.Count; i++)
+            int insertIndex = PassesKey.Count;
+            for (int i = 0; i < PassesKey.Count; i++)
             {
-                if (order < Passes[i].Order)
+                if (order < PassesKey[i].Order)
                 {
                     insertIndex = i;
                     break;
                 }
             }
-            Passes.Insert(insertIndex, new PassEntry(order, pass));
+            PassesKey.Insert(insertIndex, new PassEntry(order, pass));
         }
 
         public bool Remove(IViewPass pass)
         {
-            for (int i = 0; i < Passes.Count; i++)
+            for (int i = 0; i < PassesKey.Count; i++)
             {
-                if (ReferenceEquals(Passes[i].Pass, pass))
+                if (ReferenceEquals(PassesKey[i].Pass, pass))
                 {
-                    Passes.RemoveAt(i);
+                    PassesKey.RemoveAt(i);
                     return true;
                 }
             }
@@ -44,9 +53,9 @@ namespace TransportX.Rendering.Pipelines
         public void Execute(in ViewPassContext context, WorldBase world, int minOrder = int.MinValue, int maxOrder = int.MaxValue)
         {
             bool isFirst = true;
-            for (int i = 0; i < Passes.Count; i++)
+            for (int i = 0; i < PassesKey.Count; i++)
             {
-                PassEntry entry = Passes[i];
+                PassEntry entry = PassesKey[i];
                 if (entry.Order < minOrder) continue;
                 if (maxOrder < entry.Order) break;
 
@@ -60,6 +69,6 @@ namespace TransportX.Rendering.Pipelines
         }
 
 
-        private readonly record struct PassEntry(int Order, IViewPass Pass);
+        public readonly record struct PassEntry(int Order, IViewPass Pass);
     }
 }

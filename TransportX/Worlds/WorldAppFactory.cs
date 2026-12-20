@@ -46,12 +46,13 @@ namespace TransportX.Worlds
             nint cmdHandle = SDL.AcquireGPUCommandBuffer(graphicsHost.Device.Handle);
             if (cmdHandle != nint.Zero)
             {
-                if (SDL.WaitAndAcquireGPUSwapchainTexture(cmdHandle, window.Handle, out nint swapchainTexture, out uint width, out uint height)
-                    && swapchainTexture != nint.Zero && 0 < width && 0 < height)
+                if (SDL.WaitAndAcquireGPUSwapchainTexture(cmdHandle, window.Handle, out nint swapchainTextureHandle, out uint width, out uint height)
+                    && swapchainTextureHandle != nint.Zero && 0 < width && 0 < height)
                 {
+                    GPUSwapchainTexture swapchainTexture = new(swapchainTextureHandle);
                     SDL.GPUColorTargetInfo colorTarget = new()
                     {
-                        Texture = swapchainTexture,
+                        Texture = swapchainTexture.Handle,
                         ClearColor = new SDL.FColor() { R = 0f, G = 0f, B = 0f, A = 1f },
                         LoadOp = SDL.GPULoadOp.Clear,
                         StoreOp = SDL.GPUStoreOp.Store,
@@ -81,6 +82,18 @@ namespace TransportX.Worlds
 
             Camera camera = new();
 
+            RendererOptions rendererOptions = new()
+            {
+                MaxAnisotropy = config.MaxAnisotropy,
+                DrawChunkCount = config.DrawChunkCount,
+                ShadowOptions = new ShadowOptions()
+                {
+                    DrawChunkCount = config.ShadowDrawChunkCount,
+                    Resolution = config.ShadowResolution,
+                },
+            };
+            Renderer renderer = new(host.Platform, graphicsHost, graphicsClient, rendererOptions);
+
             WorldBuilder worldBuilder = new(parameters.WorldInfo)
             {
                 Platform = host.Platform,
@@ -91,6 +104,7 @@ namespace TransportX.Worlds
                 InputHost = inputHost,
                 InputClient = inputClient,
                 PhysicsHost = physicsHost,
+                Renderer = renderer,
                 Options = worldOptions,
                 ErrorCollector = errorCollector,
                 AppContext = host.Context,
@@ -108,19 +122,6 @@ namespace TransportX.Worlds
 
                 world = new EmptyWorld(worldBuilder);
             }
-
-
-            RendererOptions rendererOptions = new()
-            {
-                MaxAnisotropy = config.MaxAnisotropy,
-                DrawChunkCount = config.DrawChunkCount,
-                ShadowOptions = new ShadowOptions()
-                {
-                    DrawChunkCount = config.ShadowDrawChunkCount,
-                    Resolution = config.ShadowResolution,
-                },
-            };
-            Renderer renderer = new(host.Platform, graphicsHost, graphicsClient, rendererOptions);
 
             WorldAppDependencies info = new()
             {

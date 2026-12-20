@@ -27,7 +27,6 @@ namespace TransportX.Rendering.Pipelines
 
         float? CenterDepth { get; }
 
-        void InitializeComponents(IEnumerable<ISceneCaptureComponent> components);
         void Render(ICamera camera, WorldBase world, TimeSpan elapsed);
     }
 }

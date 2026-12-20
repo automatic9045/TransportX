@@ -13,9 +13,8 @@ namespace TransportX.Rendering.Pipelines
             public static class Offscreen
             {
                 public const int Shadow = 1000;
-                public const int SceneCapture = 2000;
-                public const int IBL = 3000;
-                public const int Scene = 4000;
+                public const int IBL = 2000;
+                public const int Scene = 3000;
             }
 
             public static class Present

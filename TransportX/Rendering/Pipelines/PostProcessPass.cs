@@ -38,15 +38,11 @@ namespace TransportX.Rendering.Pipelines
         private readonly GPUGraphicsPipeline FxaaPipeline;
 
         private readonly GPUTransferBuffer[] ReadbackBuffers = new GPUTransferBuffer[ReadbackSlotCount];
-        private readonly GPUFence?[] ReadbackFences = new GPUFence?[ReadbackSlotCount];
+        private readonly FrameFence?[] ReadbackFences = new FrameFence?[ReadbackSlotCount];
 
         private int WriteSlotIndex = 0;
-        private int PendingReadbackSlot = -1;
         private bool IsExposureInitialized = false;
         private float Exposure = 1;
-
-        public float? CenterDepth { get; private set; } = null;
-        public bool HasPendingReadback => 0 <= PendingReadbackSlot;
 
         public PostProcessPass(RenderResourceSet resources)
         {
@@ -155,7 +151,6 @@ namespace TransportX.Rendering.Pipelines
 
             for (int i = 0; i < ReadbackSlotCount; i++)
             {
-                ReadbackFences[i]?.Dispose();
                 ReadbackFences[i] = null;
                 ReadbackBuffers[i]?.Dispose();
             }
@@ -169,18 +164,6 @@ namespace TransportX.Rendering.Pipelines
             UpsamplePipeline.Dispose();
             CompositePipeline.Dispose();
             FxaaPipeline.Dispose();
-        }
-
-        public void SetReadbackFence(GPUFence fence)
-        {
-            if (PendingReadbackSlot < 0)
-            {
-                throw new InvalidOperationException("保留中のリードバックスロットが存在しません。");
-            }
-
-            ReadbackFences[PendingReadbackSlot]?.Dispose();
-            ReadbackFences[PendingReadbackSlot] = fence;
-            PendingReadbackSlot = -1;
         }
 
         public unsafe void Execute(in FramePassContext context, WorldBase world)
@@ -264,40 +247,44 @@ namespace TransportX.Rendering.Pipelines
 
             // Readback the oldest slot (WriteSlotIndex) if completed, then reuse it for this frame
             EnvironmentProfile environment = world.DefaultEnvironment;
-            GPUFence? completedFence = ReadbackFences[WriteSlotIndex];
-            if (completedFence is not null && SDL.QueryGPUFence(device.Handle, completedFence.Handle))
+            if (ReadbackFences[WriteSlotIndex] is FrameFence previousFence)
             {
-                nint mapped = SDL.MapGPUTransferBuffer(device.Handle, ReadbackBuffers[WriteSlotIndex].Handle, false);
-                try
+                if (previousFence.IsCompleted)
                 {
-                    ReadOnlySpan<byte> readbackData = new(mapped.ToPointer(), (int)ReadbackBufferSize);
-                    float sceneLuminanceLog = (float)MemoryMarshal.Read<Half>(readbackData[(int)LuminanceReadbackOffset..]);
-                    ReadOnlySpan<Half> depthPixel = MemoryMarshal.Cast<byte, Half>(readbackData.Slice((int)DepthReadbackOffset, sizeof(Half) * 2));
-                    float rawDepth = (float)depthPixel[1];
-                    CenterDepth = float.IsFinite(rawDepth) && 0 < rawDepth ? rawDepth : null;
+                    nint mapped = SDL.MapGPUTransferBuffer(device.Handle, ReadbackBuffers[WriteSlotIndex].Handle, false);
+                    try
+                    {
+                        ReadOnlySpan<byte> readbackData = new(mapped.ToPointer(), (int)ReadbackBufferSize);
+                        float sceneLuminanceLog = (float)MemoryMarshal.Read<Half>(readbackData[(int)LuminanceReadbackOffset..]);
+                        ReadOnlySpan<Half> depthPixel = MemoryMarshal.Cast<byte, Half>(readbackData.Slice((int)DepthReadbackOffset, sizeof(Half) * 2));
+                        float rawDepth = (float)depthPixel[1];
+                        Resources.Context.CenterDepth = float.IsFinite(rawDepth) && 0 < rawDepth ? rawDepth : null;
 
-                    float targetExposure = float.Clamp(environment.Exposure.Key / (float.Exp(sceneLuminanceLog) + 0.0001f), environment.Exposure.Min, environment.Exposure.Max);
-                    if (!IsExposureInitialized)
-                    {
-                        Exposure = targetExposure;
-                        IsExposureInitialized = true;
+                        float targetExposure = float.Clamp(environment.Exposure.Key / (float.Exp(sceneLuminanceLog) + 0.0001f), environment.Exposure.Min, environment.Exposure.Max);
+                        if (!IsExposureInitialized)
+                        {
+                            Exposure = targetExposure;
+                            IsExposureInitialized = true;
+                        }
+                        else
+                        {
+                            float adaptationSpeed = Exposure < targetExposure ? environment.Exposure.DarkAdaptationSpeed : environment.Exposure.LightAdaptationSpeed;
+                            Exposure = float.Lerp(Exposure, targetExposure, float.Min(1, (float)context.Elapsed.TotalSeconds * adaptationSpeed));
+                        }
                     }
-                    else
+                    finally
                     {
-                        float adaptationSpeed = Exposure < targetExposure ? environment.Exposure.DarkAdaptationSpeed : environment.Exposure.LightAdaptationSpeed;
-                        Exposure = float.Lerp(Exposure, targetExposure, float.Min(1, (float)context.Elapsed.TotalSeconds * adaptationSpeed));
+                        SDL.UnmapGPUTransferBuffer(device.Handle, ReadbackBuffers[WriteSlotIndex].Handle);
                     }
+
+                    ReadbackFences[WriteSlotIndex] = null;
                 }
-                finally
+                else if (previousFence.IsAbandoned)
                 {
-                    SDL.UnmapGPUTransferBuffer(device.Handle, ReadbackBuffers[WriteSlotIndex].Handle);
+                    ReadbackFences[WriteSlotIndex] = null;
                 }
-
-                completedFence.Dispose();
-                ReadbackFences[WriteSlotIndex] = null;
             }
 
-            PendingReadbackSlot = -1;
             if (ReadbackFences[WriteSlotIndex] is null)
             {
                 GPUCopyPass copyPass = new(SDL.BeginGPUCopyPass(cmd.Handle));
@@ -348,7 +335,7 @@ namespace TransportX.Rendering.Pipelines
                     });
                 SDL.EndGPUCopyPass(copyPass.Handle);
 
-                PendingReadbackSlot = WriteSlotIndex;
+                ReadbackFences[WriteSlotIndex] = Resources.Context.RequestSubmitFence();
                 WriteSlotIndex = 1 - WriteSlotIndex;
             }
 
@@ -515,13 +502,13 @@ namespace TransportX.Rendering.Pipelines
 
 
             // 7. FXAA (Antialiasing)
-            nint swapchainTexture = Resources.Context.SwapchainTexture;
-            if (swapchainTexture != nint.Zero)
+            GPUSwapchainTexture swapchainTexture = Resources.Context.SwapchainTexture;
+            if (!swapchainTexture.IsNull)
             {
                 Size swapchainSize = Resources.Context.SwapchainSize;
                 SDL.GPUColorTargetInfo colorTarget = new()
                 {
-                    Texture = swapchainTexture,
+                    Texture = swapchainTexture.Handle,
                     LoadOp = SDL.GPULoadOp.DontCare,
                     StoreOp = SDL.GPUStoreOp.Store,
                 };

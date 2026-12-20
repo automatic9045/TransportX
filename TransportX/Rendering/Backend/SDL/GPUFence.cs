@@ -6,27 +6,8 @@ using System.Threading.Tasks;
 
 namespace TransportX.Rendering.Backend.SDL
 {
-    public sealed class GPUFence : IDisposable
+    public readonly record struct GPUFence(nint Handle)
     {
-        private readonly GPUDevice Device;
-
-        public nint Handle { get; private set; }
-        public bool IsDisposed => Handle == nint.Zero;
-
-        public GPUFence(GPUDevice device, nint handle)
-        {
-            if (handle == nint.Zero) throw new ArgumentException("フェンスハンドルが無効です。", nameof(handle));
-
-            Device = device;
-            Handle = handle;
-        }
-
-        public void Dispose()
-        {
-            if (Handle == nint.Zero) return;
-
-            SDL3.SDL.ReleaseGPUFence(Device.Handle, Handle);
-            Handle = nint.Zero;
-        }
+        public bool IsNull => Handle == nint.Zero;
     }
 }
