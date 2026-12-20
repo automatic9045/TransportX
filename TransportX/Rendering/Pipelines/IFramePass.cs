@@ -1,16 +1,15 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-using TransportX.Spatial;
 using TransportX.Worlds;
 
 namespace TransportX.Rendering.Pipelines
 {
-    public interface IRenderPass : IDisposable
+    public interface IFramePass : IDisposable
     {
-        void Execute(in RenderPassContext context, WorldBase world);
+        void Execute(in FramePassContext context, WorldBase world);
     }
 }

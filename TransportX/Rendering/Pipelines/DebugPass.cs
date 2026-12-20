@@ -16,7 +16,7 @@ using TransportX.Worlds;
 
 namespace TransportX.Rendering.Pipelines
 {
-    public class DebugPass : IRenderPass
+    public class DebugPass : IFramePass
     {
         private static readonly RenderLayer[] DebugLayers = [.. Enum.GetValues<RenderLayer>().Where(layer => layer != RenderLayer.Normal)];
 
@@ -106,9 +106,9 @@ namespace TransportX.Rendering.Pipelines
             Pipeline.Dispose();
         }
 
-        public unsafe void Execute(in RenderPassContext context, WorldBase world)
+        public unsafe void Execute(in FramePassContext context, WorldBase world)
         {
-            if (context.ViewportSize.Width == 0 || context.ViewportSize.Height == 0) return;
+            if (context.Surface.Size.Width == 0 || context.Surface.Size.Height == 0) return;
 
             Matrix4x4 viewProjection = context.ViewContext.View * context.ViewContext.Projection;
             FrustumCullingVolume culler = new(new BoundingFrustum(viewProjection));
@@ -175,9 +175,9 @@ namespace TransportX.Rendering.Pipelines
                 LightColor = world.DirectionalLight.Color.Linear,
                 LightDirection = world.DirectionalLight.Direction,
                 LightIntensity = world.DirectionalLight.Intensity * 0.001f,
-                PassFlags = (uint)context.Flags,
-                OutputMode = (uint)context.OutputMode,
-                ViewportSizeInverse = new Vector2(1f / context.ViewportSize.Width, 1f / context.ViewportSize.Height),
+                PassFlags = (uint)RenderPassFlags.None,
+                OutputMode = (uint)RenderPassOutputMode.Forward,
+                ViewportSizeInverse = new Vector2(1f / context.Surface.Size.Width, 1f / context.Surface.Size.Height),
             };
             SDL.PushGPUVertexUniformData(cmd.Handle, MainShaderSlots.VertexConstants.Scene, (nint)(&sceneConstants), (uint)sizeof(SceneConstants));
 

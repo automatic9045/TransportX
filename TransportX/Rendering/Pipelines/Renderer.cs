@@ -20,17 +20,18 @@ namespace TransportX.Rendering.Pipelines
         private const int MaxLightCount = 256;
 
 
+        private readonly IReadOnlyList<IDisposable> OwnedPasses;
+        private readonly SceneCapturePass SceneCapturePass;
+        private readonly PostProcessPass PostProcessPass;
+
         protected readonly Platform Platform;
         protected readonly IGraphicsHost GraphicsHost;
         protected readonly IGraphicsClient GraphicsClient;
         protected readonly RendererOptions Options;
 
         protected readonly RenderResourceSet Resources;
-        protected readonly IReadOnlyList<IRenderPass> OffscreenPasses;
-        protected readonly IReadOnlyList<IRenderPass> PresentPasses;
-
-        protected readonly SceneCapturePass SceneCapturePass;
-        protected readonly PostProcessPass PostProcessPass;
+        protected readonly FramePipeline FramePipeline;
+        protected readonly ViewPipeline ViewPipeline;
 
         private RenderTarget? DepthTarget;
         private PostProcessingBuffer? PostProcessingBuffer;
@@ -67,9 +68,12 @@ namespace TransportX.Rendering.Pipelines
                 AddressModeW = SDL.GPUSamplerAddressMode.ClampToEdge,
             });
 
+            ViewPipeline = new ViewPipeline();
+
             Resources = new RenderResourceSet()
             {
                 Context = renderContext,
+                ViewPipeline = ViewPipeline,
                 InstanceBuffer = instanceBuffer,
                 LightBuffer = lightBuffer,
                 DummyTexture = dummyTexture,
@@ -77,16 +81,36 @@ namespace TransportX.Rendering.Pipelines
                 LinearClampSampler = linearClampSampler,
             };
 
+            BackgroundModelsPass backgroundModelsPass = new(Resources);
             OpaquePass opaquePass = new(Resources);
+            ViewPipeline.Add(StandardPassOrder.View.Background, backgroundModelsPass);
+            ViewPipeline.Add(StandardPassOrder.View.Opaque, opaquePass);
+
             ShadowPass shadowPass = new(Resources, Options.ShadowOptions);
+            SceneCapturePass = new SceneCapturePass(Resources);
             IBLPass iblPass = new(Resources);
+            ScenePass scenePass = new(Resources);
             PostProcessPass = new PostProcessPass(Resources);
             DebugPass debugPass = new(Resources);
 
-            SceneCapturePass = new SceneCapturePass(Resources);
+            FramePipeline = new FramePipeline();
+            FramePipeline.Add(RenderPhase.Offscreen, StandardPassOrder.Frame.Offscreen.Shadow, shadowPass);
+            FramePipeline.Add(RenderPhase.Offscreen, StandardPassOrder.Frame.Offscreen.SceneCapture, SceneCapturePass);
+            FramePipeline.Add(RenderPhase.Offscreen, StandardPassOrder.Frame.Offscreen.IBL, iblPass);
+            FramePipeline.Add(RenderPhase.Offscreen, StandardPassOrder.Frame.Offscreen.Scene, scenePass);
+            FramePipeline.Add(RenderPhase.Present, StandardPassOrder.Frame.Present.PostProcess, PostProcessPass);
+            FramePipeline.Add(RenderPhase.Present, StandardPassOrder.Frame.Present.Overlay, debugPass);
 
-            OffscreenPasses = [shadowPass, SceneCapturePass, iblPass, opaquePass];
-            PresentPasses = [PostProcessPass, debugPass];
+            OwnedPasses = [
+                shadowPass,
+                SceneCapturePass,
+                iblPass,
+                scenePass,
+                PostProcessPass,
+                debugPass,
+                backgroundModelsPass,
+                opaquePass,
+            ];
         }
 
         private static unsafe GPUTexture CreateDummyTexture(GPUDevice device, SDL.GPUTextureType type, uint layers)
@@ -169,13 +193,9 @@ namespace TransportX.Rendering.Pipelines
             DepthTarget?.Dispose();
             DepthTarget = null;
 
-            foreach (IRenderPass pass in OffscreenPasses)
+            for (int i = 0; i < OwnedPasses.Count; i++)
             {
-                pass.Dispose();
-            }
-            foreach (IRenderPass pass in PresentPasses)
-            {
-                pass.Dispose();
+                OwnedPasses[i].Dispose();
             }
 
             Resources.Dispose();
@@ -231,32 +251,25 @@ namespace TransportX.Rendering.Pipelines
 
             RenderSurface surface = new()
             {
-                ColorTexture = null,
-                DepthTexture = DepthTarget.Texture,
                 Size = size,
+                ColorTexture = null,
                 ColorFormat = GraphicsClient.SwapchainFormat,
+                DepthTexture = DepthTarget.Texture,
                 DepthFormat = GraphicsClient.DepthFormat,
             };
 
             ViewContext viewContext = camera.CreateViewContext(size);
 
-            RenderPassContext context = new()
+            FramePassContext context = new()
             {
                 Surface = surface,
-                Options = Options,
                 Camera = camera,
                 ViewContext = viewContext,
-                Flags = RenderPassFlags.None,
-                OutputMode = RenderPassOutputMode.Deferred,
-                Purpose = RenderPassPurpose.Main,
-                ViewportSize = size,
+                Options = Options,
                 Elapsed = elapsed,
             };
 
-            for (int i = 0; i < OffscreenPasses.Count; i++)
-            {
-                OffscreenPasses[i].Execute(context, world);
-            }
+            FramePipeline.Execute(RenderPhase.Offscreen, context, world);
 
             if (SDL.WaitAndAcquireGPUSwapchainTexture(commandBuffer.Handle, GraphicsClient.Window.Handle, out nint swapchainTexture, out uint width, out uint height)
                 && swapchainTexture != nint.Zero && 0 < width && 0 < height)
@@ -264,10 +277,7 @@ namespace TransportX.Rendering.Pipelines
                 Resources.Context.SwapchainTexture = swapchainTexture;
                 Resources.Context.SwapchainSize = new Size((int)width, (int)height);
 
-                for (int i = 0; i < PresentPasses.Count; i++)
-                {
-                    PresentPasses[i].Execute(context, world);
-                }
+                FramePipeline.Execute(RenderPhase.Present, context, world);
             }
 
             if (PostProcessPass.HasPendingReadback)

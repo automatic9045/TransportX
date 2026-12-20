@@ -11,10 +11,17 @@ namespace TransportX.Rendering.Backend
 {
     public readonly struct RenderSurface
     {
-        public GPUTexture? ColorTexture { get; init; }
-        public GPUTexture? DepthTexture { get; init; }
         public required Size Size { get; init; }
-        public required SDL3.SDL.GPUTextureFormat ColorFormat { get; init; }
+
+        public GPUTexture? ColorTexture { get; init; }
+        public SDL3.SDL.GPUTextureFormat ColorFormat { get; init; }
+        public uint ColorLayerOrDepthPlane { get; init; }
+
+        public GPUTexture? DepthTexture { get; init; }
         public SDL3.SDL.GPUTextureFormat DepthFormat { get; init; }
+
+        public RenderSurface()
+        {
+        }
     }
 }

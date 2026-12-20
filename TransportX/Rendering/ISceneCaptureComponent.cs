@@ -13,6 +13,6 @@ namespace TransportX.Rendering
     public interface ISceneCaptureComponent : IComponent
     {
         void Initialize(in RenderResourceSet resources);
-        void Capture(in RenderPassContext context, WorldBase world);
+        void Capture(in FramePassContext context, WorldBase world);
     }
 }

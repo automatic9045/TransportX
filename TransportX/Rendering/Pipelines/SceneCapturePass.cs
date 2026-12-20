@@ -8,7 +8,7 @@ using TransportX.Worlds;
 
 namespace TransportX.Rendering.Pipelines
 {
-    public class SceneCapturePass : IRenderPass
+    public class SceneCapturePass : IFramePass
     {
         private readonly RenderResourceSet Resources;
 
@@ -32,7 +32,7 @@ namespace TransportX.Rendering.Pipelines
             }
         }
 
-        public void Execute(in RenderPassContext context, WorldBase world)
+        public void Execute(in FramePassContext context, WorldBase world)
         {
             for (int i = 0; i < Components.Length; i++)
             {

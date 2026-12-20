@@ -15,7 +15,7 @@ using TransportX.Worlds;
 
 namespace TransportX.Rendering.Pipelines
 {
-    public class PostProcessPass : IRenderPass
+    public class PostProcessPass : IFramePass
     {
         private const int ReadbackSlotCount = 2;
         private const uint LuminanceReadbackOffset = 0;
@@ -183,7 +183,7 @@ namespace TransportX.Rendering.Pipelines
             PendingReadbackSlot = -1;
         }
 
-        public unsafe void Execute(in RenderPassContext context, WorldBase world)
+        public unsafe void Execute(in FramePassContext context, WorldBase world)
         {
             PostProcessingBuffer? buffer = Resources.Context.PostProcessingBuffer;
             if (buffer is null) return;

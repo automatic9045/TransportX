@@ -4,6 +4,8 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
+using SDL3;
+
 using TransportX.Components;
 using TransportX.Rendering;
 using TransportX.Rendering.Pipelines;
@@ -15,7 +17,7 @@ namespace TransportX.Domains.Equipment.Cameras
     public class CameraCollectionComponent : IDisposableComponent, ISceneCaptureComponent
     {
         private uint RenderCount = 0;
-        private OpaquePass? OpaquePass = null;
+        private ViewPipeline? ViewPipeline = null;
 
         public List<ISceneCaptureCamera> SceneCapture { get; } = [];
 
@@ -29,18 +31,16 @@ namespace TransportX.Domains.Equipment.Cameras
             {
                 camera.Dispose();
             }
-
-            OpaquePass?.Dispose();
         }
 
         public void Initialize(in RenderResourceSet resources)
         {
-            OpaquePass = new OpaquePass(resources);
+            ViewPipeline = resources.ViewPipeline;
         }
 
-        public void Capture(in RenderPassContext context, WorldBase world)
+        public void Capture(in FramePassContext context, WorldBase world)
         {
-            if (OpaquePass is null) throw new InvalidOperationException();
+            if (ViewPipeline is null) throw new InvalidOperationException();
 
             for (int i = 0; i < SceneCapture.Count; i++)
             {
@@ -58,16 +58,17 @@ namespace TransportX.Domains.Equipment.Cameras
                 if (interval == 0 || (interval != 1 && RenderCount % interval != i % interval)) continue;
 
                 ViewContext viewContext = camera.CreateViewContext(context.ViewContext);
-                RenderPassContext captureContext = context with
+                ViewPassContext captureContext = new()
                 {
                     Surface = camera.Surface,
-                    ViewContext = viewContext,
-                    Flags = camera.RenderFlags,
                     OutputMode = RenderPassOutputMode.Forward,
+                    ColorLoadOperation = SDL.GPULoadOp.Clear,
+                    ViewContext = viewContext,
                     Purpose = ISceneCaptureCamera.Purpose,
-                    ViewportSize = camera.RenderTarget.Size,
+                    Flags = camera.RenderFlags,
+                    Options = context.Options,
                 };
-                OpaquePass.Execute(captureContext, world);
+                ViewPipeline.Execute(captureContext, world);
             }
 
             RenderCount = unchecked(RenderCount + 1);

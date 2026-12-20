@@ -12,6 +12,7 @@ namespace TransportX.Rendering.Pipelines
     public readonly struct RenderResourceSet : IDisposable
     {
         public required RenderContext Context { get; init; }
+        public required ViewPipeline ViewPipeline { get; init; }
 
         public required InstanceBuffer InstanceBuffer { get; init; }
         public required LightBuffer LightBuffer { get; init; }

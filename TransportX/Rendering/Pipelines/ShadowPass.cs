@@ -17,7 +17,7 @@ using TransportX.Worlds;
 
 namespace TransportX.Rendering.Pipelines
 {
-    public class ShadowPass : IRenderPass
+    public class ShadowPass : IFramePass
     {
         private const int CascadeCount = 3;
         private const float MinShadowTexels = 3;
@@ -140,7 +140,7 @@ namespace TransportX.Rendering.Pipelines
             ShadowMap.Dispose();
         }
 
-        public void Execute(in RenderPassContext context, WorldBase world)
+        public void Execute(in FramePassContext context, WorldBase world)
         {
             if (0 < Options.Resolution)
             {
