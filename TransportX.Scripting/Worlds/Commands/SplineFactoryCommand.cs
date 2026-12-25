@@ -20,7 +20,7 @@ namespace TransportX.Scripting.Worlds.Commands
 {
     public class SplineFactoryCommand
     {
-        private readonly ScriptWorld World;
+        public readonly ScriptWorld World;
 
         public SplineFactory SplineFactory { get; }
 
